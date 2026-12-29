@@ -7,3 +7,7 @@
 *.o
 *.obj
 /vid_pro
+.idea/
+.openidea/
+.fresh/
+
