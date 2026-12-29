@@ -1,0 +1,191 @@
+namespace vid_pro.algos.dijkstra
+
+pub const COLS: u64 = 8u64
+pub const ROWS: u64 = 6u64
+pub const N: u64 = 48u64
+pub const START: u64 = 0u64
+pub const TARGET: u64 = 47u64
+
+pub const UNVISITED: u8 = 0u8
+pub const WALL: u8 = 1u8
+pub const FRONTIER: u8 = 2u8
+pub const SETTLED: u8 = 3u8
+pub const CURRENT: u8 = 4u8
+pub const PATH: u8 = 5u8
+
+pub const GRID: [str; 6] = [
+    "S2#5##32",
+    "31#768##",
+    "3121#85#",
+    "#21171#3",
+    "#8524461",
+    "7##7488T",
+]
+
+pub const WEIGHTS: [u8; 48] = [0, 2, 0, 5, 0, 0, 3, 2, 3, 1, 0, 7, 6, 8, 0, 0, 3, 1, 2, 1, 0, 8, 5, 0, 0, 2, 1, 1, 7, 1, 0, 3, 0, 8, 5, 2, 4, 4, 6, 1, 7, 0, 0, 7, 4, 8, 8, 0]
+
+const EMPTY_CELLS: [u8; 48] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+const NEG_ONES: [i64; 48] = [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+const FALSE_48: [bool; 48] = [false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false]
+const BIG_DIST: [i64; 48] = [1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000]
+
+const BIG: i64 = 1000000
+
+pub struct Frame {
+    pub cells: [u8; 48] = EMPTY_CELLS
+    pub current: u64 = 0
+    pub cost: u64 = 0
+    pub relaxed: u64 = 0
+    pub found: bool = false
+    pub done: bool = false
+    pub target_cost: u64 = 0
+}
+
+priv fn is_wall(idx: u64) -> bool {
+    GRID[idx / COLS].byte(idx % COLS) == 35u8
+}
+
+priv fn build() -> Vec<Frame> {
+    let out: Vec<Frame> = []
+    let cells: [u8; 48] = EMPTY_CELLS
+    let dist: [i64; 48] = BIG_DIST
+    let done: [bool; 48] = FALSE_48
+    let parent: [i64; 48] = NEG_ONES
+    for i in 0..N {
+        if is_wall(i) { cells[i] = WALL }
+    }
+    dist[START] = 0
+    cells[START] = FRONTIER
+    out.push(Frame { cells, current: START, cost: 0u64, relaxed: 0u64, found: false, done: false, target_cost: 0u64 })
+    let found = false
+    let target_cost = 0u64
+    while !found {
+        let u = N
+        let best: i64 = BIG
+        for i in 0..N {
+            if !done[i] && !is_wall(i) && dist[i] < best {
+                best = dist[i]
+                u = i
+            }
+        }
+        if u == N { break }
+        done[u] = true
+        for i in 0..N {
+            if cells[i] == CURRENT { cells[i] = SETTLED }
+        }
+        cells[u] = CURRENT
+        let cost = dist[u].to_u64()
+        let r = u / COLS
+        let c = u % COLS
+        let relaxed = 0u64
+        let base = dist[u]
+        if r > 0u64 {
+            let v = u - COLS
+            if !is_wall(v) && !done[v] && base + WEIGHTS[v].to_i64() < dist[v] {
+                dist[v] = base + WEIGHTS[v].to_i64()
+                parent[v] = u.to_i64()
+                if cells[v] == UNVISITED { cells[v] = FRONTIER }
+                relaxed += 1u64
+            }
+        }
+        if r + 1u64 < ROWS {
+            let v = u + COLS
+            if !is_wall(v) && !done[v] && base + WEIGHTS[v].to_i64() < dist[v] {
+                dist[v] = base + WEIGHTS[v].to_i64()
+                parent[v] = u.to_i64()
+                if cells[v] == UNVISITED { cells[v] = FRONTIER }
+                relaxed += 1u64
+            }
+        }
+        if c > 0u64 {
+            let v = u - 1u64
+            if !is_wall(v) && !done[v] && base + WEIGHTS[v].to_i64() < dist[v] {
+                dist[v] = base + WEIGHTS[v].to_i64()
+                parent[v] = u.to_i64()
+                if cells[v] == UNVISITED { cells[v] = FRONTIER }
+                relaxed += 1u64
+            }
+        }
+        if c + 1u64 < COLS {
+            let v = u + 1u64
+            if !is_wall(v) && !done[v] && base + WEIGHTS[v].to_i64() < dist[v] {
+                dist[v] = base + WEIGHTS[v].to_i64()
+                parent[v] = u.to_i64()
+                if cells[v] == UNVISITED { cells[v] = FRONTIER }
+                relaxed += 1u64
+            }
+        }
+        if u == TARGET {
+            found = true
+            target_cost = cost
+            out.push(Frame { cells, current: TARGET, cost, relaxed, found: true, done: false, target_cost })
+        } else {
+            out.push(Frame { cells, current: u, cost, relaxed, found: false, done: false, target_cost: 0u64 })
+        }
+    }
+    let cur = TARGET.to_i64()
+    while cur != -1 {
+        let idx = cur.to_u64()
+        cells[idx] = PATH
+        cur = parent[idx]
+    }
+    out.push(Frame { cells, current: TARGET, cost: target_cost, relaxed: 0u64, found: true, done: true, target_cost })
+    out
+}
+
+priv fn frames() -> Vec<Frame> { build() }
+
+pub fn step_count() -> u64 { build().len() }
+
+pub fn frame(step: u64) -> Frame {
+    let fs = build()
+    let last = fs.len() - 1u64
+    let i = if step > last { last } else { step }
+    std.Vec.remove(mut fs, i) ?? Frame {}
+}
+
+pub fn caption(step: u64) -> str {
+    let f = frame(step)
+    let r = f.current / COLS
+    let c = f.current % COLS
+    if f.done {
+        "Shortest path highlighted."
+    } else if f.found {
+        "Target reached with cost ${f.target_cost}."
+    } else if step == 0u64 {
+        "Start at S with cost 0; always settle the cheapest frontier cell."
+    } else {
+        "Settle (${r}, ${c}) at cost ${f.cost} — improve ${f.relaxed} neighbours."
+    }
+}
+
+test "dijkstra finds cheapest path" {
+    assert GRID.len() == 6u64
+    for r in 0..6u64 { assert GRID[r].len() == 8u64 }
+    assert N == 48u64
+    let fs = frames()
+    assert fs.len() == step_count()
+    assert fs.len() > 20u64
+    let last = frame(step_count() - 1u64)
+    assert last.done && last.found && last.target_cost == 25u64
+    let sum = 0u64
+    for i in 0..N {
+        if last.cells[i] == PATH { sum += WEIGHTS[i].to_u64() }
+    }
+    assert sum == 25u64
+    let found_cells = false
+    for s in 1..step_count() {
+        let f = frame(s)
+        if f.found && !f.done {
+            let settled = 0u64
+            for k in 0..N {
+                if f.cells[k] == SETTLED || f.cells[k] == CURRENT { settled += 1u64 }
+            }
+            assert settled == 27u64
+            assert std.text.contains(caption(s), "25")
+            found_cells = true
+        }
+    }
+    assert found_cells
+    assert caption(0u64).len() > 0u64
+}

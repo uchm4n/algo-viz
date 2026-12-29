@@ -28,7 +28,7 @@ pub fn lang_label(l: Lang) -> str {
     }
 }
 
-pub fn all() -> [AlgoSpec; 4] {
+pub fn all() -> [AlgoSpec; 5] {
     [
         AlgoSpec {
             title: "Bubble Sort"
@@ -62,17 +62,28 @@ pub fn all() -> [AlgoSpec; 4] {
             view: vid_pro.algos.bfs.view
             code: vid_pro.algos.bfs.code
         }
+        AlgoSpec {
+            title: "Dijkstra"
+            summary: "Repeatedly settle the cheapest frontier cell to find the lowest-cost path through a weighted maze."
+            step_count: vid_pro.algos.dijkstra.step_count
+            caption: vid_pro.algos.dijkstra.caption
+            view: vid_pro.algos.dijkstra.view
+            code: vid_pro.algos.dijkstra.code
+        }
     ]
 }
 
 test "registry exposes algorithm modules" {
     let specs = all()
-    assert specs.len() == 4u64
-    assert specs[0].title == "Bubble Sort"
+    assert specs.len() == 5u64
+    let titles: [str; 5] = ["Bubble Sort", "Binary Search", "Quick Sort", "BFS", "Dijkstra"]
+    for i in 0..titles.len() {
+        assert specs[i].title == titles[i]
+        for j in i + 1u64..titles.len() {
+            assert specs[i].title != specs[j].title
+        }
+    }
     assert (specs[0].step_count)() == 30u64
-    assert specs[1].title == "Binary Search"
-    assert specs[2].title == "Quick Sort"
-    assert specs[3].title == "BFS"
     for i in 0..specs.len() {
         let sp = specs[i]
         assert sp.title.len() > 0u64 && sp.summary.len() > 0u64
