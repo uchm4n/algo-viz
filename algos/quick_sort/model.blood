@@ -1,0 +1,168 @@
+namespace vid_pro.algos.quick_sort
+
+pub const INPUT: [i64; 8] = [7, 2, 9, 4, 6, 1, 8, 3]
+
+pub struct Frame {
+    pub values: [i64; 8] = [0, 0, 0, 0, 0, 0, 0, 0]
+    pub lo: u64 = 0
+    pub hi: u64 = 0
+    pub pivot_idx: u64 = 0
+    pub scan: i64 = -1
+    pub store: u64 = 0
+    pub swapped: bool = false
+    pub placed: bool = false
+    pub sorted_mask: u64 = 0
+    pub done: bool = false
+}
+
+priv fn build() -> Vec<Frame> {
+    let out: Vec<Frame> = []
+    let values: [i64; 8] = INPUT
+    let sorted: u64 = 0u64
+    let stack: Vec<(u64, u64)> = []
+    stack.push((0u64, 7u64))
+    out.push(Frame {
+        values
+        lo: 0u64
+        hi: 7u64
+        pivot_idx: 7u64
+        scan: -1
+        store: 0u64
+        swapped: false
+        placed: false
+        sorted_mask: 0u64
+        done: false
+    })
+    while stack.len() > 0u64 {
+        let last = stack.len() - 1u64
+        let range = stack[last]
+        stack.truncate(last)
+        let lo = range.0
+        let hi = range.1
+        if lo == hi {
+            sorted |= 1u64 << lo
+        } else if lo < hi {
+            let pivot_val = values[hi]
+            let store = lo
+            for j in lo..hi {
+                let v = values[j]
+                let swapped = v < pivot_val
+                if swapped {
+                    let t = values[store]
+                    values[store] = v
+                    values[j] = t
+                    store += 1u64
+                }
+                out.push(Frame {
+                    values
+                    lo
+                    hi
+                    pivot_idx: hi
+                    scan: j.to_i64()
+                    store
+                    swapped
+                    placed: false
+                    sorted_mask: sorted
+                    done: false
+                })
+            }
+            let t = values[store]
+            values[store] = values[hi]
+            values[hi] = t
+            sorted |= 1u64 << store
+            out.push(Frame {
+                values
+                lo
+                hi
+                pivot_idx: hi
+                scan: -1
+                store
+                swapped: false
+                placed: true
+                sorted_mask: sorted
+                done: false
+            })
+            if store + 1u64 < hi {
+                stack.push((store + 1u64, hi))
+            } else if store + 1u64 == hi {
+                sorted |= 1u64 << (store + 1u64)
+            }
+            if lo + 1u64 < store {
+                stack.push((lo, store - 1u64))
+            } else if lo + 1u64 == store {
+                sorted |= 1u64 << lo
+            }
+        }
+    }
+    out.push(Frame {
+        values
+        lo: 0u64
+        hi: 7u64
+        pivot_idx: 7u64
+        scan: -1
+        store: 0u64
+        swapped: false
+        placed: false
+        sorted_mask: 0xFFu64
+        done: true
+    })
+    out
+}
+
+priv fn frames() -> Vec<Frame> { build() }
+
+pub fn step_count() -> u64 { build().len() }
+
+pub fn frame(step: u64) -> Frame {
+    let fs = build()
+    let last = fs.len() - 1u64
+    let i = if step > last { last } else { step }
+    std.Vec.remove(mut fs, i) ?? Frame {}
+}
+
+pub fn caption(step: u64) -> str {
+    let f = frame(step)
+    if f.done {
+        "Sorted! Every value is in its final position."
+    } else if step == 0u64 {
+        "Pick the last value in the range as the pivot."
+    } else if f.placed {
+        "Pivot ${f.values[f.store]} placed at index ${f.store}."
+    } else if f.scan >= 0 {
+        let j = f.scan.to_u64()
+        let compared = if f.swapped { f.values[f.store - 1u64] } else { f.values[j] }
+        let pivot_val = f.values[f.pivot_idx]
+        if f.swapped {
+            "Compare ${compared} with pivot ${pivot_val}: smaller — swap it into the left partition."
+        } else {
+            "Compare ${compared} with pivot ${pivot_val}: larger — keep it on the right."
+        }
+    } else {
+        "Pick the last value in the range as the pivot."
+    }
+}
+
+test "quick sort frames and result" {
+    let fs = frames()
+    assert fs.len() == step_count()
+    assert fs.len() > 20u64
+    let first = frame(0u64)
+    for i in 0..8u64 { assert first.values[i] == INPUT[i] }
+    assert first.lo == 0u64 && first.hi == 7u64 && first.pivot_idx == 7u64
+    assert first.scan == -1 && first.sorted_mask == 0u64
+    let last = frame(step_count() - 1u64)
+    assert last.done && last.sorted_mask == 0xFFu64
+    let sorted: [i64; 8] = [1, 2, 3, 4, 6, 7, 8, 9]
+    for i in 0..8u64 { assert last.values[i] == sorted[i] }
+    let placed_seen = false
+    let scan_seen = false
+    let placed_caption = false
+    for s in 0..step_count() {
+        let f = frame(s)
+        if f.placed { placed_seen = true }
+        if f.scan >= 0 { scan_seen = true }
+        if f.placed && std.text.contains(caption(s), "placed") { placed_caption = true }
+    }
+    assert placed_seen && scan_seen && placed_caption
+    assert caption(0u64).len() > 0u64
+}

@@ -1,0 +1,80 @@
+namespace vid_pro.algos.quick_sort
+
+const BLOOD: str = r#"fn partition(mut a: [i64], lo: u64, hi: u64) -> u64 {
+    let pivot = a[hi]
+    let i = lo
+    for j in lo..hi {
+        if a[j] < pivot {
+            let t = a[i]
+            a[i] = a[j]
+            a[j] = t
+            i += 1u64
+        }
+    }
+    let t = a[i]
+    a[i] = a[hi]
+    a[hi] = t
+    i
+}
+
+pub fn quick_sort(mut a: [i64], lo: u64, hi: u64) {
+    if lo < hi {
+        let p = partition(mut a, lo, hi)
+        if p > lo { quick_sort(mut a, lo, p - 1u64) }
+        if p < hi { quick_sort(mut a, p + 1u64, hi) }
+    }
+}"#
+
+const PYTHON: str = r#"def partition(a, lo, hi):
+    pivot = a[hi]
+    i = lo
+    for j in range(lo, hi):
+        if a[j] < pivot:
+            a[i], a[j] = a[j], a[i]
+            i += 1
+    a[i], a[hi] = a[hi], a[i]
+    return i
+
+
+def quick_sort(a, lo, hi):
+    if lo < hi:
+        p = partition(a, lo, hi)
+        quick_sort(a, lo, p - 1)
+        quick_sort(a, p + 1, hi)"#
+
+const JAVASCRIPT: str = r#"function partition(a, lo, hi) {
+  const pivot = a[hi];
+  let i = lo;
+  for (let j = lo; j < hi; j++) {
+    if (a[j] < pivot) {
+      [a[i], a[j]] = [a[j], a[i]];
+      i++;
+    }
+  }
+  [a[i], a[hi]] = [a[hi], a[i]];
+  return i;
+}
+
+function quickSort(a, lo, hi) {
+  if (lo < hi) {
+    const p = partition(a, lo, hi);
+    quickSort(a, lo, p - 1);
+    quickSort(a, p + 1, hi);
+  }
+}"#
+
+pub fn code(lang: vid_pro.algos.Lang) -> str {
+    match lang {
+        vid_pro.algos.Lang.Blood => BLOOD
+        vid_pro.algos.Lang.Python => PYTHON
+        vid_pro.algos.Lang.JavaScript => JAVASCRIPT
+    }
+}
+
+test "quick sort snippets exist and differ" {
+    let b = code(.Blood)
+    let p = code(.Python)
+    let j = code(.JavaScript)
+    assert b.len() > 0u64 && p.len() > 0u64 && j.len() > 0u64
+    assert b != p && b != j && p != j
+}

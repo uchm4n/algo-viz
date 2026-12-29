@@ -1,0 +1,40 @@
+namespace vid_pro.algos.quick_sort
+
+pub fn view(step: u64, mut v: ui.View<vid_pro.Msg>, theme: ui.tokens.Theme) {
+    let p = vid_pro.shell.palette(theme)
+    let f = vid_pro.algos.quick_sort.frame(step)
+    v.col("bars", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .Center }) { mut v =>
+        v.row("row", ui.Box { w: .Hug, h: .Hug, gap: 12.0, align: .End }) { mut v =>
+            for i in 0..8u64 {
+                let value = f.values[i]
+                let sorted = (f.sorted_mask & (1u64 << i)) != 0u64
+                let in_range = !f.done && i >= f.lo && i <= f.hi
+                let is_scan = !f.done && f.scan >= 0 && i.to_i64() == f.scan
+                let is_pivot = !f.done && in_range && ((!f.placed && i == f.pivot_idx) || (f.placed && i == f.store))
+                let fill: ui.Color = if sorted {
+                    p.olive
+                } else if is_scan && f.swapped {
+                    p.brick_deep
+                } else if is_scan {
+                    p.brick
+                } else if is_pivot {
+                    p.ochre
+                } else if in_range {
+                    p.tile
+                } else {
+                    p.wall
+                }
+                let tag: str = if is_pivot && is_scan {
+                    "pivot i"
+                } else if is_pivot {
+                    "pivot"
+                } else if is_scan {
+                    "i"
+                } else {
+                    ""
+                }
+                vid_pro.shell.bar(mut v, "b-${i}", "${value}", tag, value.to_f32() / 9.0, fill, p.ink, 180.0, 34.0)
+            }
+        }
+    }
+}
