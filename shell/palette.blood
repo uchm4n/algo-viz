@@ -1,0 +1,63 @@
+namespace vid_pro.shell
+
+@derive(Copy)
+pub struct Palette {
+    pub bg: ui.Color
+    pub surface: ui.Color
+    pub ink: ui.Color
+    pub muted: ui.Color
+    pub line: ui.Color
+    pub brick: ui.Color
+    pub brick_deep: ui.Color
+    pub brick_soft: ui.Color
+    pub ochre: ui.Color
+    pub olive: ui.Color
+    pub wall: ui.Color
+    pub tile: ui.Color
+    pub on_brick: ui.Color
+}
+
+pub fn palette(theme: ui.tokens.Theme) -> Palette {
+    match theme {
+        ui.tokens.Theme.Light => Palette {
+            bg: ui.Color.from_rgb(0xF7F3EEu32, 1.0)
+            surface: ui.Color.from_rgb(0xFFFFFFu32, 1.0)
+            ink: ui.Color.from_rgb(0x2B2320u32, 1.0)
+            muted: ui.Color.from_rgb(0x7A6A60u32, 1.0)
+            line: ui.Color.from_rgb(0xE3D8CCu32, 1.0)
+            brick: ui.Color.from_rgb(0xB23A2Bu32, 1.0)
+            brick_deep: ui.Color.from_rgb(0x7A241Cu32, 1.0)
+            brick_soft: ui.Color.from_rgb(0xEAC9C1u32, 1.0)
+            ochre: ui.Color.from_rgb(0xC98A3Cu32, 1.0)
+            olive: ui.Color.from_rgb(0x5B7A4Fu32, 1.0)
+            wall: ui.Color.from_rgb(0xD9CEC2u32, 1.0)
+            tile: ui.Color.from_rgb(0xF1EAE2u32, 1.0)
+            on_brick: ui.Color.from_rgb(0xFFFFFFu32, 1.0)
+        }
+        ui.tokens.Theme.Dark => Palette {
+            bg: ui.Color.from_rgb(0x1C1816u32, 1.0)
+            surface: ui.Color.from_rgb(0x26211Eu32, 1.0)
+            ink: ui.Color.from_rgb(0xF2EAE2u32, 1.0)
+            muted: ui.Color.from_rgb(0xA8978Bu32, 1.0)
+            line: ui.Color.from_rgb(0x3B322Du32, 1.0)
+            brick: ui.Color.from_rgb(0xE0654Fu32, 1.0)
+            brick_deep: ui.Color.from_rgb(0xB23A2Bu32, 1.0)
+            brick_soft: ui.Color.from_rgb(0x4A2A24u32, 1.0)
+            ochre: ui.Color.from_rgb(0xE0A45Au32, 1.0)
+            olive: ui.Color.from_rgb(0x8FAE7Eu32, 1.0)
+            wall: ui.Color.from_rgb(0x3D3531u32, 1.0)
+            tile: ui.Color.from_rgb(0x2E2724u32, 1.0)
+            on_brick: ui.Color.from_rgb(0x1A1412u32, 1.0)
+        }
+    }
+}
+
+test "palette light and dark differ" {
+    let l = vid_pro.shell.palette(.Light)
+    let d = vid_pro.shell.palette(.Dark)
+    assert l.bg != d.bg
+    assert l.ink != d.ink
+    assert l.brick != d.brick
+    assert l.brick != l.brick_deep
+    assert d.brick != d.brick_deep
+}

@@ -1,0 +1,55 @@
+namespace vid_pro.algos
+
+@derive(Copy, Eq)
+pub enum Lang { Blood, Python, JavaScript }
+
+pub struct AlgoSpec {
+    pub title: str
+    pub summary: str
+    pub step_count: fn() -> u64
+    pub caption: fn(u64) -> str
+    pub view: fn(u64, mut ui.View<vid_pro.Msg>, ui.tokens.Theme) -> ()
+    pub code: fn(Lang) -> str
+}
+
+pub fn lang_at(i: u64) -> Lang {
+    match i {
+        0u64 => .Blood
+        1u64 => .Python
+        _ => .JavaScript
+    }
+}
+
+pub fn lang_label(l: Lang) -> str {
+    match l {
+        Lang.Blood => "Blood"
+        Lang.Python => "Python"
+        Lang.JavaScript => "JavaScript"
+    }
+}
+
+pub fn all() -> [AlgoSpec; 1] {
+    [AlgoSpec {
+        title: "Bubble Sort"
+        summary: "Repeatedly swap adjacent values that are out of order until the list is sorted."
+        step_count: vid_pro.algos.bubble.step_count
+        caption: vid_pro.algos.bubble.caption
+        view: vid_pro.algos.bubble.view
+        code: vid_pro.algos.bubble.code
+    }]
+}
+
+test "registry exposes bubble sort" {
+    let specs = all()
+    assert specs.len() == 1u64
+    assert specs[0].title == "Bubble Sort"
+    assert (specs[0].step_count)() == 30u64
+    assert (specs[0].caption)(0u64).len() > 0u64
+    let b = (specs[0].code)(.Blood)
+    let p = (specs[0].code)(.Python)
+    let j = (specs[0].code)(.JavaScript)
+    assert b.len() > 0u64 && p.len() > 0u64 && j.len() > 0u64
+    assert b != p && b != j && p != j
+    assert lang_at(2u64) == Lang.JavaScript
+    assert lang_label(.JavaScript) == "JavaScript"
+}

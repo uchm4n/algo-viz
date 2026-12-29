@@ -1,0 +1,56 @@
+namespace vid_pro.shell
+
+pub fn bar<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    tag: str,
+    frac: f32,
+    fill: ui.Color,
+    ink: ui.Color,
+    max_h: f32,
+    w: f32,
+) {
+    let f: f32 = if frac < 0.0 { 0.0 } else if frac > 1.0 { 1.0 } else { frac }
+    let bar_h: f32 = if f * max_h < 4.0 { 4.0 } else { f * max_h }
+    let tag_text: str = if tag == "" { " " } else { tag }
+    v.col(key, ui.Box {
+        w: .Fixed { pt: w }
+        h: .Fixed { pt: max_h + 46.0 }
+        justify: .End
+        align: .Center
+        gap: 4.0
+    }) { mut v =>
+        let bar_st = v.style(ui.Style { bg: .Some(fill), radius: 4.0 })
+        let val_st = v.style(ui.Style { color: .Some(ink), font: ui.Font.sized(12.0, ui.FACE_MEDIUM) })
+        let tag_st = v.style(ui.Style { color: .Some(ink), font: ui.Font.sized(10.0, ui.FACE_REGULAR) })
+        v.rect("bar", ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: bar_h }, style: bar_st })
+        v.text("val", label, val_st)
+        v.text("tag", tag_text, tag_st)
+    }
+}
+
+pub fn tile<Msg>(mut v: ui.View<Msg>, key: str, label: str, fill: ui.Color, ink: ui.Color, size: f32) {
+    let box_st = v.style(ui.Style { bg: .Some(fill), radius: 6.0 })
+    let text_st = v.style(ui.Style { color: .Some(ink), font: ui.Font.sized(13.0, ui.FACE_SEMIBOLD) })
+    v.col(key, ui.Box {
+        w: .Fixed { pt: size }
+        h: .Fixed { pt: size }
+        align: .Center
+        justify: .Center
+        style: box_st
+    }) { mut v =>
+        if label != "" {
+            v.text("label", label, text_st)
+        }
+    }
+}
+
+pub fn swatch<Msg>(mut v: ui.View<Msg>, key: str, label: str, color: ui.Color, ink: ui.Color) {
+    let dot_st = v.style(ui.Style { bg: .Some(color), radius: 3.0 })
+    let text_st = v.style(ui.Style { color: .Some(ink), font: ui.Font.sized(11.0, ui.FACE_REGULAR) })
+    v.row(key, ui.Box { w: .Hug, h: .Hug, gap: 6.0, align: .Center }) { mut v =>
+        v.rect("dot", ui.Box { w: .Fixed { pt: 10.0 }, h: .Fixed { pt: 10.0 }, style: dot_st })
+        v.text("label", label, text_st)
+    }
+}

@@ -1,0 +1,89 @@
+namespace vid_pro.algos.bubble
+
+pub const INPUT: [i64; 8] = [7, 3, 9, 1, 5, 8, 2, 6]
+
+@derive(Copy)
+pub struct Frame {
+    pub values: [i64; 8]
+    pub a: i64 = -1
+    pub b: i64 = -1
+    pub left: i64 = 0
+    pub right: i64 = 0
+    pub swapped: bool = false
+    pub sorted_from: u64 = 8u64
+    pub done: bool = false
+}
+
+pub fn step_count() -> u64 { 30u64 }
+
+pub fn frames() -> Vec<Frame> {
+    let out: Vec<Frame> = []
+    let values: [i64; 8] = INPUT
+    out.push(Frame { values, a: -1, b: -1, left: 0, right: 0, swapped: false, sorted_from: 8u64, done: false })
+    for pass in 0..7u64 {
+        let sorted_from = 7u64 - pass
+        let count = 7u64 - pass
+        for j in 0..count {
+            let left = values[j]
+            let right = values[j + 1u64]
+            let swapped = false
+            if left > right {
+                values[j] = right
+                values[j + 1u64] = left
+                swapped = true
+            }
+            out.push(Frame {
+                values
+                a: j.to_i64()
+                b: (j + 1u64).to_i64()
+                left
+                right
+                swapped
+                sorted_from
+                done: false
+            })
+        }
+    }
+    out.push(Frame { values, a: -1, b: -1, left: 0, right: 0, swapped: false, sorted_from: 0u64, done: true })
+    out
+}
+
+pub fn frame(step: u64) -> Frame {
+    let fs = frames()
+    let last = fs.len() - 1u64
+    let i = if step > last { last } else { step }
+    fs[i]
+}
+
+pub fn caption(step: u64) -> str {
+    let f = frame(step)
+    if step == 0u64 {
+        "Start: compare each adjacent pair and swap when the left is larger."
+    } else if f.done {
+        "Sorted! Every pair is in order."
+    } else if f.swapped {
+        "Compare ${f.left} and ${f.right} → swap."
+    } else {
+        "Compare ${f.left} and ${f.right} → keep order."
+    }
+}
+
+test "bubble sort frames and result" {
+    assert step_count() == 30u64
+    let fs = frames()
+    assert fs.len() == 30u64
+    let f0 = frame(0u64)
+    for i in 0..8u64 { assert f0.values[i] == INPUT[i] }
+    assert f0.a == -1 && f0.b == -1 && !f0.done
+    let f1 = frame(1u64)
+    assert f1.a == 0 && f1.b == 1 && f1.left == 7 && f1.right == 3 && f1.swapped
+    assert f1.values[0] == 3 && f1.values[1] == 7
+    let f28 = frame(28u64)
+    assert !f28.done && f28.a >= 0 && f28.b == f28.a + 1 && f28.sorted_from == 1
+    let f29 = frame(29u64)
+    assert f29.done && f29.a == -1 && f29.sorted_from == 0
+    let sorted: [i64; 8] = [1, 2, 3, 5, 6, 7, 8, 9]
+    for i in 0..8u64 { assert f29.values[i] == sorted[i] }
+    assert caption(0u64).len() > 0u64
+    assert std.text.contains(caption(29u64), "Sorted")
+}

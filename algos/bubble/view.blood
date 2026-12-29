@@ -1,0 +1,24 @@
+namespace vid_pro.algos.bubble
+
+pub fn view(step: u64, mut v: ui.View<vid_pro.Msg>, theme: ui.tokens.Theme) {
+    let p = vid_pro.shell.palette(theme)
+    let f = vid_pro.algos.bubble.frame(step)
+    v.col("bars", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .Center }) { mut v =>
+        v.row("row", ui.Box { w: .Hug, h: .Hug, gap: 12.0, align: .End }) { mut v =>
+            for i in 0..8u64 {
+                let value = f.values[i]
+                let active = f.a >= 0 && (i.to_i64() == f.a || i.to_i64() == f.b)
+                let fill: ui.Color = if f.done || i >= f.sorted_from {
+                    p.olive
+                } else if active && f.swapped {
+                    p.brick_deep
+                } else if active {
+                    p.brick
+                } else {
+                    p.tile
+                }
+                vid_pro.shell.bar(mut v, "b-${i}", "${value}", "", value.to_f32() / 9.0, fill, p.ink, 180.0, 34.0)
+            }
+        }
+    }
+}
