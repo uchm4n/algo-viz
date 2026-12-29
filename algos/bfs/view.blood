@@ -1,0 +1,37 @@
+namespace vid_pro.algos.bfs
+
+pub fn view(step: u64, mut v: ui.View<vid_pro.Msg>, theme: ui.tokens.Theme) {
+    let p = vid_pro.shell.palette(theme)
+    let f = vid_pro.algos.bfs.frame(step)
+    v.col("bfs", ui.Box { w: .Hug, h: .Hug, gap: 12.0, align: .Center }) { mut v =>
+        v.col("grid", ui.Box { w: .Hug, h: .Hug, gap: 4.0 }) { mut v =>
+            for r in 0..ROWS {
+                v.row("r-${r}", ui.Box { w: .Hug, h: .Hug, gap: 4.0 }) { mut v =>
+                    for c in 0..COLS {
+                        let st = f.cells[r * COLS + c]
+                        let fill: ui.Color = if st == WALL {
+                            p.wall
+                        } else if st == VISITED {
+                            p.brick_soft
+                        } else if st == FRONTIER {
+                            p.ochre
+                        } else if st == CURRENT {
+                            p.brick
+                        } else if st == PATH {
+                            p.brick_deep
+                        } else {
+                            p.tile
+                        }
+                        vid_pro.shell.tile(mut v, "c-${r}-${c}", "", fill, p.on_brick, 34.0)
+                    }
+                }
+            }
+        }
+        v.row("legend", ui.Box { w: .Hug, h: .Hug, gap: 14.0, align: .Center }) { mut v =>
+            vid_pro.shell.swatch(mut v, "l-current", "current", p.brick, p.muted)
+            vid_pro.shell.swatch(mut v, "l-frontier", "frontier", p.ochre, p.muted)
+            vid_pro.shell.swatch(mut v, "l-visited", "visited", p.brick_soft, p.muted)
+            vid_pro.shell.swatch(mut v, "l-path", "path", p.brick_deep, p.muted)
+        }
+    }
+}

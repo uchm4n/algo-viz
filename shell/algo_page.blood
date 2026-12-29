@@ -35,7 +35,6 @@ pub fn algo_page(s: vid_pro.State, mut v: ui.View<vid_pro.Msg>) {
                     (spec.view)(s.step, mut v, s.theme)
                 }
                 v.text("caption", (spec.caption)(s.step), caption_st)
-                v.spacer("grow", .Fill, .Fill)
                 v.row("speed-row", ui.Box { w: .Fill, h: .Hug, gap: 12.0, align: .Center }) { mut v =>
                     v.text("speed-label", "Speed", speed_label_st)
                     ui.kit.slider(mut v, "speed", "", s.speed, ui.kit.SliderSpec { min: 0.25, max: 4.0, step: 0.25, width: 220.0 }, s.theme, vid_pro.Msg.SetSpeed)

@@ -28,7 +28,7 @@ pub fn lang_label(l: Lang) -> str {
     }
 }
 
-pub fn all() -> [AlgoSpec; 3] {
+pub fn all() -> [AlgoSpec; 4] {
     [
         AlgoSpec {
             title: "Bubble Sort"
@@ -54,16 +54,25 @@ pub fn all() -> [AlgoSpec; 3] {
             view: vid_pro.algos.quick_sort.view
             code: vid_pro.algos.quick_sort.code
         }
+        AlgoSpec {
+            title: "BFS"
+            summary: "Explore a maze level by level with a queue; the first path found is the shortest."
+            step_count: vid_pro.algos.bfs.step_count
+            caption: vid_pro.algos.bfs.caption
+            view: vid_pro.algos.bfs.view
+            code: vid_pro.algos.bfs.code
+        }
     ]
 }
 
 test "registry exposes algorithm modules" {
     let specs = all()
-    assert specs.len() == 3u64
+    assert specs.len() == 4u64
     assert specs[0].title == "Bubble Sort"
     assert (specs[0].step_count)() == 30u64
     assert specs[1].title == "Binary Search"
     assert specs[2].title == "Quick Sort"
+    assert specs[3].title == "BFS"
     for i in 0..specs.len() {
         let sp = specs[i]
         assert sp.title.len() > 0u64 && sp.summary.len() > 0u64

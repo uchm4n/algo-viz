@@ -1,0 +1,186 @@
+namespace vid_pro.algos.bfs
+
+pub const COLS: u64 = 11u64
+pub const ROWS: u64 = 7u64
+pub const N: u64 = 77u64
+pub const START: u64 = 0u64
+pub const TARGET: u64 = 76u64
+
+pub const UNVISITED: u8 = 0u8
+pub const WALL: u8 = 1u8
+pub const FRONTIER: u8 = 2u8
+pub const VISITED: u8 = 3u8
+pub const CURRENT: u8 = 4u8
+pub const PATH: u8 = 5u8
+
+pub const GRID: [str; 7] = [
+    "S.....#..#.",
+    "...#.##.#..",
+    "......##.#.",
+    "####.....#.",
+    "#.#.##.#.##",
+    "###..##....",
+    ".#.###..##T",
+]
+
+const EMPTY_CELLS: [u8; 77] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+const NEG_ONES: [i64; 77] = [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+const ZERO_DIST: [u64; 77] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+pub struct Frame {
+    pub cells: [u8; 77] = EMPTY_CELLS
+    pub current: u64 = 0
+    pub added: u64 = 0
+    pub distance: u64 = 0
+    pub found: bool = false
+    pub done: bool = false
+    pub path_len: u64 = 0
+}
+
+priv fn is_wall(idx: u64) -> bool {
+    GRID[idx / COLS].byte(idx % COLS) == 35u8
+}
+
+priv fn build() -> Vec<Frame> {
+    let out: Vec<Frame> = []
+    let cells: [u8; 77] = EMPTY_CELLS
+    let parent: [i64; 77] = NEG_ONES
+    let dist: [u64; 77] = ZERO_DIST
+    for i in 0..N {
+        if is_wall(i) { cells[i] = WALL }
+    }
+    let queue: Vec<u64> = []
+    queue.push(START)
+    cells[START] = CURRENT
+    out.push(Frame { cells, current: START, added: 0u64, distance: 0u64, found: false, done: false, path_len: 0u64 })
+    let head = 0u64
+    let found = false
+    let found_dist = 0u64
+    while head < queue.len() && !found {
+        let u = queue[head]
+        head += 1u64
+        for i in 0..N {
+            if cells[i] == CURRENT { cells[i] = VISITED }
+        }
+        cells[u] = CURRENT
+        let r = u / COLS
+        let c = u % COLS
+        let base = dist[u] + 1u64
+        let added = 0u64
+        if r > 0u64 {
+            let v = u - COLS
+            if cells[v] == UNVISITED {
+                cells[v] = FRONTIER
+                parent[v] = u.to_i64()
+                dist[v] = base
+                queue.push(v)
+                added += 1u64
+                if v == TARGET { found = true; found_dist = base }
+            }
+        }
+        if r + 1u64 < ROWS {
+            let v = u + COLS
+            if cells[v] == UNVISITED {
+                cells[v] = FRONTIER
+                parent[v] = u.to_i64()
+                dist[v] = base
+                queue.push(v)
+                added += 1u64
+                if v == TARGET { found = true; found_dist = base }
+            }
+        }
+        if c > 0u64 {
+            let v = u - 1u64
+            if cells[v] == UNVISITED {
+                cells[v] = FRONTIER
+                parent[v] = u.to_i64()
+                dist[v] = base
+                queue.push(v)
+                added += 1u64
+                if v == TARGET { found = true; found_dist = base }
+            }
+        }
+        if c + 1u64 < COLS {
+            let v = u + 1u64
+            if cells[v] == UNVISITED {
+                cells[v] = FRONTIER
+                parent[v] = u.to_i64()
+                dist[v] = base
+                queue.push(v)
+                added += 1u64
+                if v == TARGET { found = true; found_dist = base }
+            }
+        }
+        if found {
+            cells[u] = VISITED
+            cells[TARGET] = CURRENT
+            out.push(Frame { cells, current: TARGET, added, distance: found_dist, found: true, done: false, path_len: 0u64 })
+        } else {
+            out.push(Frame { cells, current: u, added, distance: dist[u], found: false, done: false, path_len: 0u64 })
+        }
+    }
+    let path_len = 0u64
+    let cur = TARGET.to_i64()
+    while cur != -1 {
+        let idx = cur.to_u64()
+        cells[idx] = PATH
+        path_len += 1u64
+        cur = parent[idx]
+    }
+    out.push(Frame { cells, current: TARGET, added: 0u64, distance: found_dist, found: true, done: true, path_len })
+    out
+}
+
+priv fn frames() -> Vec<Frame> { build() }
+
+pub fn step_count() -> u64 { build().len() }
+
+pub fn frame(step: u64) -> Frame {
+    let fs = build()
+    let last = fs.len() - 1u64
+    let i = if step > last { last } else { step }
+    std.Vec.remove(mut fs, i) ?? Frame {}
+}
+
+pub fn caption(step: u64) -> str {
+    let f = frame(step)
+    let r = f.current / COLS
+    let c = f.current % COLS
+    if f.done {
+        "Shortest path highlighted (${f.path_len} cells)."
+    } else if f.found {
+        "Found T at (${r}, ${c}) in ${f.distance} steps."
+    } else if step == 0u64 {
+        "Start BFS at (0, 0)."
+    } else {
+        "Visit (${r}, ${c}) — add ${f.added} new cells to the queue."
+    }
+}
+
+test "bfs finds shortest path in maze" {
+    assert GRID.len() == 7u64
+    for r in 0..7u64 { assert GRID[r].len() == 11u64 }
+    assert N == 77u64
+    let fs = frames()
+    assert fs.len() == step_count()
+    assert fs.len() > 20u64
+    let last = frame(step_count() - 1u64)
+    assert last.found && last.done && last.distance == 16u64 && last.path_len == 17u64
+    let path_cells = 0u64
+    for i in 0..N { if last.cells[i] == PATH { path_cells += 1u64 } }
+    assert path_cells == 17u64
+    let saw_frontier_and_visited = false
+    for s in 1..step_count() {
+        let f = frame(s)
+        let fr = 0u64
+        let vi = 0u64
+        for k in 0..N {
+            if f.cells[k] == FRONTIER { fr += 1u64 }
+            if f.cells[k] == VISITED { vi += 1u64 }
+        }
+        if fr > 0u64 && vi > 0u64 { saw_frontier_and_visited = true }
+    }
+    assert saw_frontier_and_visited
+    assert std.text.contains(caption(step_count() - 1u64), "17")
+    assert caption(0u64).len() > 0u64
+}
