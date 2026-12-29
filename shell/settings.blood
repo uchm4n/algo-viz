@@ -1,0 +1,13 @@
+namespace vid_pro.shell
+
+pub fn settings_page(s: vid_pro.State, mut v: ui.View<vid_pro.Msg>) {
+    let p = vid_pro.shell.palette(s.theme)
+    let active: u64 = if s.theme is .Dark { 1u64 } else { 0u64 }
+    v.col("settings", ui.Box { w: .Fill, h: .Fill, gap: 16.0, align: .Start }) { mut v =>
+        let heading_st = v.style(ui.Style { color: .Some(p.ink), font: ui.Font.sized(22.0, ui.FACE_SEMIBOLD) })
+        let label_st = v.style(ui.Style { color: .Some(p.muted), font: ui.Font.sized(13.0, ui.FACE_MEDIUM) })
+        v.text("heading", "Settings", heading_st)
+        v.text("theme-label", "Theme", label_st)
+        ui.kit.segments(mut v, "theme", ["Light", "Dark"], active, 240.0, s.theme, { i => vid_pro.Msg.SetTheme(if i == 0u64 { .Light } else { .Dark }) })
+    }
+}

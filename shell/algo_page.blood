@@ -1,0 +1,47 @@
+namespace vid_pro.shell
+
+priv fn speed_text(speed: f32) -> str {
+    let q = (speed * 100.0).to_i64()
+    let whole = q / 100
+    let frac = q % 100
+    if frac == 0 {
+        "${whole}.0×"
+    } else if frac % 10 == 0 {
+        "${whole}.${frac / 10}×"
+    } else {
+        "${whole}.${frac / 10}${frac % 10}×"
+    }
+}
+
+pub fn algo_page(s: vid_pro.State, mut v: ui.View<vid_pro.Msg>) {
+    let p = vid_pro.shell.palette(s.theme)
+    let specs = vid_pro.algos.all()
+    let spec = specs[s.algo]
+    v.col("algo-page", ui.Box { w: .Fill, h: .Fill, gap: 12.0 }) { mut v =>
+        let title_st = v.style(ui.Style { color: .Some(p.ink), font: ui.Font.sized(22.0, ui.FACE_SEMIBOLD) })
+        let summary_st = v.style(ui.Style { color: .Some(p.muted), font: ui.Font.sized(13.0, ui.FACE_REGULAR) })
+        v.text("title", spec.title, title_st)
+        v.text("summary", spec.summary, summary_st)
+        v.row("split", ui.Box { w: .Fill, h: .Fill, gap: 20.0 }) { mut v =>
+            v.col("code", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                vid_pro.shell.code_panel(s, mut v)
+            }
+            let viz_st = v.style(ui.Style { bg: .Some(p.surface), border_w: 1.0, border: .Some(p.line), radius: 8.0 })
+            v.col("viz", ui.Box { w: .Fill, h: .Fill, gap: 12.0, pad: ui.Insets.all(18.0), style: viz_st }) { mut v =>
+                let caption_st = v.style(ui.Style { color: .Some(p.ink), font: ui.Font.sized(13.0, ui.FACE_MEDIUM) })
+                let speed_label_st = v.style(ui.Style { color: .Some(p.muted), font: ui.Font.sized(12.0, ui.FACE_REGULAR) })
+                let speed_val_st = v.style(ui.Style { color: .Some(p.ink), font: ui.Font.sized(12.0, ui.FACE_MEDIUM) })
+                v.col("visual", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+                    (spec.view)(s.step, mut v, s.theme)
+                }
+                v.text("caption", (spec.caption)(s.step), caption_st)
+                v.spacer("grow", .Fill, .Fill)
+                v.row("speed-row", ui.Box { w: .Fill, h: .Hug, gap: 12.0, align: .Center }) { mut v =>
+                    v.text("speed-label", "Speed", speed_label_st)
+                    ui.kit.slider(mut v, "speed", "", s.speed, ui.kit.SliderSpec { min: 0.25, max: 4.0, step: 0.25, width: 220.0 }, s.theme, vid_pro.Msg.SetSpeed)
+                    v.text("speed-value", speed_text(s.speed), speed_val_st)
+                }
+            }
+        }
+    }
+}

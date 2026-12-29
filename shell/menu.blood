@@ -1,0 +1,18 @@
+namespace vid_pro.shell
+
+pub fn menu(s: vid_pro.State, mut v: ui.View<vid_pro.Msg>) {
+    let theme = s.theme
+    ui.kit.drawer(mut v, "menu", s.open, "Menu", theme, ui.kit.DrawerSpec { edge: .Left, size: 260.0 }, vid_pro.Msg.Close) { mut v =>
+        v.col("nav", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
+            let specs = vid_pro.algos.all()
+            for i in 0..specs.len() {
+                let kind: ui.kit.ButtonKind = if i == s.algo && !s.settings { .Primary } else { .Ghost }
+                ui.kit.button(mut v, "item-${i}", specs[i].title, ui.kit.ButtonStyle { kind, size: .Md, fill: true }, theme, vid_pro.Msg.Select(i))
+            }
+            v.spacer("grow", .Fill, .Fill)
+            ui.kit.divider_h(mut v, "sep", theme)
+            let sk: ui.kit.ButtonKind = if s.settings { .Primary } else { .Ghost }
+            ui.kit.button(mut v, "settings", "Settings", ui.kit.ButtonStyle { kind: sk, size: .Md, fill: true }, theme, vid_pro.Msg.Settings)
+        }
+    }
+}

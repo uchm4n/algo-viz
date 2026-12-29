@@ -1,6 +1,5 @@
 namespace vid_pro.shell
 
-@derive(Copy)
 pub struct Palette {
     pub bg: ui.Color
     pub surface: ui.Color

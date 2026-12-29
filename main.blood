@@ -1,184 +1,101 @@
 namespace vid_pro
 
-@derive(Copy, Eq)
-pub enum Msg { Open, Close, Main, Tick }
-
-@derive(Copy, Eq)
-enum Win { Main }
+@derive(Copy)
+pub enum Msg {
+    Open
+    Close
+    Select(u64)
+    Settings
+    SetTheme(ui.tokens.Theme)
+    SetLang(vid_pro.algos.Lang)
+    SetSpeed(f32)
+    Tick
+}
 
 @derive(Copy)
 pub struct State {
     open: bool = false
-    tick: u64 = 0
+    settings: bool = false
+    algo: u64 = 0
+    lang: vid_pro.algos.Lang = .Blood
+    theme: ui.tokens.Theme = .Light
+    speed: f32 = 1.0
+    step: u64 = 0
 }
 
-fn apply(mut s: State, move msg: Msg) {
+pub fn tick_ms(speed: f32) -> i64 {
+    let sp: f32 = if speed < 0.25 { 0.25 } else if speed > 4.0 { 4.0 } else { speed }
+    (600.0 / sp).to_i64()
+}
+
+pub fn apply(mut s: State, move msg: Msg) {
     match move msg {
         Msg.Open => s.open = true
         Msg.Close => s.open = false
-        Msg.Main => s.open = false
-        Msg.Tick => s.tick += 1u64
-    }
-}
-
-pub fn greet() -> str {
-    "Hello, World!"
-}
-
-// ---- Dino scene ----
-
-const PERIOD_TICKS: u64 = 150u64
-const JUMP_START: u64 = 86u64
-const JUMP_TICKS: u64 = 56u64
-const JUMP_HEIGHT: f32 = 64.0
-const CELL: f32 = 3.0
-const GROUND_Y: f32 = 130.0
-const DINO_X: f32 = 96.0
-const DINO_W: f32 = 60.0
-const DINO_H: f32 = 57.0
-const CACTUS_W: f32 = 30.0
-const CACTUS_H: f32 = 42.0
-const SCENE_W: f32 = 560.0
-const SCENE_H: f32 = 160.0
-
-const DINO_BODY: [str; 15] = [
-    ".............#####..",
-    "............#######.",
-    "............##.####.",
-    "............#######.",
-    "............#######.",
-    "............#####...",
-    "...........########.",
-    "..........########..",
-    ".........########...",
-    "........########....",
-    ".......########.....",
-    ".....##########.....",
-    "..############......",
-    "################....",
-    "..#############.....",
-]
-const DINO_LEGS_A: [str; 4] = [
-    "....####...####.....",
-    "....###.....###.....",
-    "...........###......",
-    "...........####.....",
-]
-const DINO_LEGS_B: [str; 4] = [
-    "....####...####.....",
-    "....###.....###.....",
-    "....###.............",
-    "...####.............",
-]
-const DINO_LEGS_JUMP: [str; 4] = [
-    "....####...####.....",
-    "....###.....###.....",
-    "...####.....###.....",
-    "..####.......###....",
-]
-const CACTUS: [str; 14] = [
-    "....##....",
-    "....##....",
-    "....##...#",
-    "#...##...#",
-    "#...##...#",
-    "#...######",
-    "######....",
-    "....##....",
-    "....##....",
-    "....##....",
-    "....##....",
-    "....##....",
-    "....##....",
-    "....##....",
-]
-
-fn cactus_x(tick: u64) -> f32 {
-    let t = (tick % PERIOD_TICKS).to_f32()
-    SCENE_W - (SCENE_W + CACTUS_W) * t / PERIOD_TICKS.to_f32()
-}
-
-fn dino_lift(tick: u64) -> f32 {
-    let t = tick % PERIOD_TICKS
-    if t >= JUMP_START && t < JUMP_START + JUMP_TICKS {
-        let u = (t - JUMP_START).to_f32() / JUMP_TICKS.to_f32()
-        4.0 * JUMP_HEIGHT * u * (1.0 - u)
-    } else {
-        0.0
-    }
-}
-
-fn fill_rect(mut c: ui.canvas.Ctx, x: f32, y: f32, w: f32, h: f32, ink: ui.Color) {
-    let a = ui.canvas.Pt.new(x, y)
-    let b = ui.canvas.Pt.new(x + w, y)
-    let d = ui.canvas.Pt.new(x, y + h)
-    let e = ui.canvas.Pt.new(x + w, y + h)
-    c.tri_solid(a, b, e, ink, 0u32)
-    c.tri_solid(a, e, d, ink, 0u32)
-}
-
-fn draw_sprite(mut c: ui.canvas.Ctx, rows: [str], x0: f32, y0: f32, ink: ui.Color) {
-    for r in 0..rows.len() {
-        let row = rows[r]
-        let cols = row.len()
-        let col = 0u64
-        while col < cols {
-            if row.byte(col) == 35u8 {
-                let start = col
-                while col < cols && row.byte(col) == 35u8 { col += 1 }
-                fill_rect(mut c, x0 + start.to_f32() * CELL, y0 + r.to_f32() * CELL, (col - start).to_f32() * CELL, CELL, ink)
-            } else {
-                col += 1
+        Msg.Select(i) => {
+            let specs = vid_pro.algos.all()
+            if i < specs.len() {
+                s.algo = i
+                s.settings = false
+                s.step = 0u64
+            }
+            s.open = false
+        }
+        Msg.Settings => {
+            s.settings = true
+            s.open = false
+        }
+        Msg.SetTheme(t) => s.theme = t
+        Msg.SetLang(l) => s.lang = l
+        Msg.SetSpeed(v) => s.speed = v
+        Msg.Tick => {
+            if !s.settings {
+                let specs = vid_pro.algos.all()
+                let count = (specs[s.algo].step_count)()
+                s.step += 1u64
+                if s.step >= count { s.step = 0u64 }
             }
         }
     }
 }
 
-fn paint_scene(tick: u64, ink: ui.Color, ground: ui.Color, mut c: ui.canvas.Ctx) {
-    let t = tick % PERIOD_TICKS
-    let lift = dino_lift(tick)
-    let dino_top = GROUND_Y - DINO_H - lift
-    let legs: [str; 4] = if lift > 0.0 {
-        DINO_LEGS_JUMP
-    } else if (t / 4u64) % 2u64 == 0u64 {
-        DINO_LEGS_A
-    } else {
-        DINO_LEGS_B
-    }
-    fill_rect(mut c, 24.0, GROUND_Y, SCENE_W - 48.0, 3.0, ground)
-    draw_sprite(mut c, DINO_BODY, DINO_X, dino_top, ink)
-    draw_sprite(mut c, legs, DINO_X, dino_top + 45.0, ink)
-    draw_sprite(mut c, CACTUS, cactus_x(tick), GROUND_Y - CACTUS_H, ink)
-}
+@derive(Copy, Eq)
+enum Win { Main }
 
-// ---- Window ----
-
-fn shell(_s: State, mut sh: ui.app.Shell<Win, Msg>) {
-    sh.window(.Main, "Hello, World!", 720.0, 480.0)
-    sh.every("dino", std.time.millis(16), Msg.Tick)
+fn shell(s: State, mut sh: ui.app.Shell<Win, Msg>) {
+    sh.window_with(.Main, "Algorithm Lab", ui.app.WindowSpec {
+        kind: .Standard {
+            initial_size: ui.Size { w: 1120.0, h: 720.0 }
+            min: .Some(ui.Size { w: 900.0, h: 600.0 })
+        }
+        theme: s.theme
+    })
+    sh.every("anim", std.time.millis(tick_ms(s.speed)), Msg.Tick)
 }
 
 fn draw(_w: Win, s: State, mut v: ui.View<Msg>) {
-    let theme = ui.tokens.Theme.Dark
-    let t = ui.Theme.dark()
-    let root_st = v.style(ui.Style { bg: .Some(t.bg) })
-    let hello_st = v.style(ui.Style {
-        color: .Some(t.text)
-        font: ui.Font.sized(32.0, ui.FACE_SEMIBOLD)
-    })
+    let p = vid_pro.shell.palette(s.theme)
+    let root_st = v.style(ui.Style { bg: .Some(p.bg) })
     v.stack("root", ui.Box { style: root_st, w: .Fill, h: .Fill }) { mut v =>
-        v.col("body", ui.Box { w: .Fill, h: .Fill, gap: 24.0, justify: .Center, align: .Center }) { mut v =>
-            v.text("hello", greet(), hello_st)
-            v.canvas("dino", ui.Size { w: SCENE_W, h: SCENE_H }) { mut c, _ =>
-                paint_scene(s.tick, t.text, t.muted, mut c)
+        v.col("page", ui.Box {
+            w: .Fill
+            h: .Fill
+            pad: ui.Insets { left: 32.0, top: 78.0, right: 32.0, bottom: 24.0 }
+        }) { mut v =>
+            if s.settings {
+                vid_pro.shell.settings_page(s, mut v)
+            } else {
+                vid_pro.shell.algo_page(s, mut v)
             }
         }
-        v.row("bar", ui.Box { w: .Hug, h: .Hug, pad: ui.Insets { left: 12.0, top: 40.0, right: 0.0, bottom: 0.0 } }) { mut v =>
-            ui.kit.icon_button(mut v, "menu", "Open menu", "line.3.horizontal", .Md, .Ghost, theme, Msg.Open)
+        v.row("bar", ui.Box {
+            w: .Hug
+            h: .Hug
+            pad: ui.Insets { left: 16.0, top: 40.0, right: 0.0, bottom: 0.0 }
+        }) { mut v =>
+            ui.kit.icon_button(mut v, "menu", "Open menu", "line.3.horizontal", .Md, .Ghost, s.theme, Msg.Open)
         }
-        ui.kit.drawer(mut v, "drawer", s.open, "Menu", theme, ui.kit.DrawerSpec { edge: .Left, size: 240.0 }, Msg.Close) { mut v =>
-            ui.kit.button(mut v, "main", "main", ui.kit.ButtonStyle { kind: .Secondary, size: .Md, fill: true }, theme, Msg.Main)
-        }
+        vid_pro.shell.menu(s, mut v)
     }
 }
 
@@ -200,40 +117,46 @@ pub fn main() -> u8 {
     }
 }
 
-test "greets" {
-    assert greet() == "Hello, World!"
-}
-
-test "drawer opens and closes" {
+test "state defaults and transitions" {
     let s = State {}
-    assert !s.open
+    assert s.theme is .Light
+    assert s.lang is .Blood
+    assert s.algo == 0u64
+    assert s.speed == 1.0
+    assert !s.open && !s.settings
+    assert s.step == 0u64
     apply(mut s, Msg.Open)
     assert s.open
     apply(mut s, Msg.Close)
     assert !s.open
     apply(mut s, Msg.Open)
-    apply(mut s, Msg.Main)
-    assert !s.open
+    apply(mut s, Msg.Select(0u64))
+    assert !s.open && !s.settings && s.algo == 0u64 && s.step == 0u64
+    apply(mut s, Msg.Settings)
+    assert s.settings && !s.open
+    let frozen = s.step
+    apply(mut s, Msg.Tick)
+    assert s.step == frozen
+    apply(mut s, Msg.Select(0u64))
+    assert !s.settings
+    for _ in 0..30u64 { apply(mut s, Msg.Tick) }
+    assert s.step == 0u64
+    apply(mut s, Msg.Tick)
+    assert s.step == 1u64
+    apply(mut s, Msg.Select(99u64))
+    assert s.algo == 0u64
+    apply(mut s, Msg.SetTheme(.Dark))
+    assert s.theme is .Dark
+    apply(mut s, Msg.SetLang(.Python))
+    assert s.lang is .Python
+    apply(mut s, Msg.SetSpeed(2.0))
+    assert s.speed == 2.0
 }
 
-test "sprites match the collision box" {
-    for row in DINO_BODY { assert row.len().to_f32() * CELL == DINO_W }
-    assert (DINO_BODY.len() + DINO_LEGS_A.len()).to_f32() * CELL == DINO_H
-    assert DINO_LEGS_B.len() == 4u64 && DINO_LEGS_JUMP.len() == 4u64
-    for row in CACTUS { assert row.len().to_f32() * CELL == CACTUS_W }
-    assert CACTUS.len().to_f32() * CELL == CACTUS_H
-}
-
-test "dino clears the cactus every cycle" {
-    let jumped = false
-    for t in 0..PERIOD_TICKS {
-        let cx = cactus_x(t)
-        if cx < DINO_X + DINO_W && cx + CACTUS_W > DINO_X {
-            assert dino_lift(t) > CACTUS_H
-            jumped = true
-        }
-    }
-    assert jumped
-    assert dino_lift(JUMP_START + JUMP_TICKS / 2u64) > JUMP_HEIGHT - 0.01
-    assert dino_lift(0u64) == 0.0
+test "speed maps to tick interval" {
+    assert tick_ms(0.25) == 2400
+    assert tick_ms(1.0) == 600
+    assert tick_ms(4.0) == 150
+    assert tick_ms(0.1) == 2400
+    assert tick_ms(9.0) == 150
 }

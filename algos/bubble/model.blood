@@ -2,7 +2,6 @@ namespace vid_pro.algos.bubble
 
 pub const INPUT: [i64; 8] = [7, 3, 9, 1, 5, 8, 2, 6]
 
-@derive(Copy)
 pub struct Frame {
     pub values: [i64; 8]
     pub a: i64 = -1
@@ -16,10 +15,25 @@ pub struct Frame {
 
 pub fn step_count() -> u64 { 30u64 }
 
-pub fn frames() -> Vec<Frame> {
-    let out: Vec<Frame> = []
+priv fn compute(step: u64) -> Frame {
     let values: [i64; 8] = INPUT
-    out.push(Frame { values, a: -1, b: -1, left: 0, right: 0, swapped: false, sorted_from: 8u64, done: false })
+    if step == 0u64 {
+        return Frame { values, a: -1, b: -1, left: 0, right: 0, swapped: false, sorted_from: 8u64, done: false }
+    }
+    if step >= 29u64 {
+        for pass in 0..7u64 {
+            let count = 7u64 - pass
+            for j in 0..count {
+                if values[j] > values[j + 1u64] {
+                    let t = values[j]
+                    values[j] = values[j + 1u64]
+                    values[j + 1u64] = t
+                }
+            }
+        }
+        return Frame { values, a: -1, b: -1, left: 0, right: 0, swapped: false, sorted_from: 0u64, done: true }
+    }
+    let seen = 0u64
     for pass in 0..7u64 {
         let sorted_from = 7u64 - pass
         let count = 7u64 - pass
@@ -32,27 +46,36 @@ pub fn frames() -> Vec<Frame> {
                 values[j + 1u64] = left
                 swapped = true
             }
-            out.push(Frame {
-                values
-                a: j.to_i64()
-                b: (j + 1u64).to_i64()
-                left
-                right
-                swapped
-                sorted_from
-                done: false
-            })
+            seen += 1u64
+            if seen == step {
+                return Frame {
+                    values
+                    a: j.to_i64()
+                    b: (j + 1u64).to_i64()
+                    left
+                    right
+                    swapped
+                    sorted_from
+                    done: false
+                }
+            }
         }
     }
-    out.push(Frame { values, a: -1, b: -1, left: 0, right: 0, swapped: false, sorted_from: 0u64, done: true })
+    Frame { values, a: -1, b: -1, left: 0, right: 0, swapped: false, sorted_from: 0u64, done: true }
+}
+
+priv fn frames() -> Vec<Frame> {
+    let out: Vec<Frame> = []
+    for s in 0..step_count() {
+        out.push(compute(s))
+    }
     out
 }
 
 pub fn frame(step: u64) -> Frame {
-    let fs = frames()
-    let last = fs.len() - 1u64
+    let last = step_count() - 1u64
     let i = if step > last { last } else { step }
-    fs[i]
+    compute(i)
 }
 
 pub fn caption(step: u64) -> str {

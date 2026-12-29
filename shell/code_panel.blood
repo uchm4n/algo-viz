@@ -1,0 +1,35 @@
+namespace vid_pro.shell
+
+pub fn code_panel(s: vid_pro.State, mut v: ui.View<vid_pro.Msg>) {
+    let p = vid_pro.shell.palette(s.theme)
+    let specs = vid_pro.algos.all()
+    let spec = specs[s.algo]
+    let code = (spec.code)(s.lang)
+    let active: u64 = match s.lang {
+        vid_pro.algos.Lang.Blood => 0u64
+        vid_pro.algos.Lang.Python => 1u64
+        vid_pro.algos.Lang.JavaScript => 2u64
+    }
+    v.col("code-panel", ui.Box { w: .Fill, h: .Fill, gap: 10.0 }) { mut v =>
+        let labels: [str; 3] = [
+            vid_pro.algos.lang_label(.Blood),
+            vid_pro.algos.lang_label(.Python),
+            vid_pro.algos.lang_label(.JavaScript),
+        ]
+        ui.kit.tabs(mut v, "lang", labels, active, .Pill, s.theme, { i => vid_pro.Msg.SetLang(vid_pro.algos.lang_at(i)) })
+        let panel_st = v.style(ui.Style { bg: .Some(p.surface), border_w: 1.0, border: .Some(p.line), radius: 8.0 })
+        v.col("code-box", ui.Box { w: .Fill, h: .Fill, style: panel_st }) { mut v =>
+            v.scroll("code-scroll", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(16.0) }) { mut v =>
+                let line_st = v.style(ui.Style { color: .Some(p.ink), font: ui.Font.sized(13.0, ui.FACE_MONO) })
+                let lines = std.text.lines(code)
+                v.col("lines", ui.Box { w: .Fill, h: .Hug, gap: 3.0 }) { mut v =>
+                    for i in 0..lines.len() {
+                        let raw = lines[i]
+                        let line: str = if raw.len() == 0u64 { " " } else { raw }
+                        v.text("ln-${i}", line, line_st)
+                    }
+                }
+            }
+        }
+    }
+}
