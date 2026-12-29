@@ -1,0 +1,88 @@
+namespace vid_pro.algos.binary_search
+
+pub const ARRAY: [i64; 8] = [1, 3, 5, 7, 9, 11, 13, 15]
+pub const TARGET: i64 = 13
+
+@derive(Copy, Eq)
+pub enum Outcome { Search, GoLeft, GoRight, Found, Absent }
+
+@derive(Copy)
+pub struct Frame {
+    pub lo: i64 = 0
+    pub hi: i64 = 7
+    pub mid: i64 = -1
+    pub found: bool = false
+    pub done: bool = false
+    pub outcome: Outcome = Outcome.Search
+}
+
+pub fn frames_for(target: i64) -> Vec<Frame> {
+    let out: Vec<Frame> = []
+    let lo: i64 = 0
+    let hi: i64 = 7
+    out.push(Frame { lo, hi, mid: -1, found: false, done: false, outcome: Outcome.Search })
+    while lo <= hi {
+        let mid = (lo + hi) / 2
+        let value = ARRAY[mid.to_u64()]
+        if value == target {
+            out.push(Frame { lo, hi, mid, found: true, done: true, outcome: Outcome.Found })
+            return out
+        } else if value < target {
+            out.push(Frame { lo, hi, mid, found: false, done: false, outcome: Outcome.GoRight })
+            lo = mid + 1
+        } else {
+            out.push(Frame { lo, hi, mid, found: false, done: false, outcome: Outcome.GoLeft })
+            hi = mid - 1
+        }
+    }
+    out.push(Frame { lo, hi, mid: -1, found: false, done: true, outcome: Outcome.Absent })
+    out
+}
+
+pub fn frames() -> Vec<Frame> { frames_for(TARGET) }
+
+pub fn step_count() -> u64 { frames().len() }
+
+pub fn frame(step: u64) -> Frame {
+    let fs = frames()
+    let last = fs.len() - 1u64
+    let i = if step > last { last } else { step }
+    fs[i]
+}
+
+pub fn caption(step: u64) -> str { caption_for(TARGET, step) }
+
+pub fn caption_for(target: i64, step: u64) -> str {
+    let fs = frames_for(target)
+    let last = fs.len() - 1u64
+    let i = if step > last { last } else { step }
+    let f = fs[i]
+    match f.outcome {
+        Outcome.Found => "Found ${target} at index ${f.mid}."
+        Outcome.Absent => "${target} is not in the array."
+        Outcome.GoRight => "mid = ${f.mid} → ${ARRAY[f.mid.to_u64()]} < ${target}: search the right half."
+        Outcome.GoLeft => "mid = ${f.mid} → ${ARRAY[f.mid.to_u64()]} > ${target}: search the left half."
+        Outcome.Search => "Search for ${target} in the sorted array."
+    }
+}
+
+test "binary search finds target" {
+    let fs = frames_for(TARGET)
+    assert fs.len() == 4u64
+    assert step_count() == 4u64
+    assert fs[0].outcome is .Search && fs[0].mid == -1
+    assert fs[1].mid == 3 && fs[1].outcome is .GoRight
+    assert fs[2].mid == 5 && fs[2].outcome is .GoRight
+    let last = frame(3u64)
+    assert last.found && last.done && last.outcome is .Found && last.mid == 6
+    assert caption(0u64).len() > 0u64
+    assert std.text.contains(caption(3u64), "Found 13 at index 6")
+}
+
+test "binary search reports absent target" {
+    let fs = frames_for(12)
+    let last_i = fs.len() - 1u64
+    let last = fs[last_i]
+    assert last.done && !last.found && last.outcome is .Absent
+    assert std.text.contains(caption_for(12, last_i), "not")
+}
