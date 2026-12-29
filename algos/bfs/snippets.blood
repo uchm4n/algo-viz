@@ -1,8 +1,8 @@
 namespace vid_pro.algos.bfs
 
-const BLOOD: str = r#"pub fn bfs(grid: [str], start: u64, goal: u64) -> u64 {
-    let cols = grid[0].len()
-    let rows = grid.len()
+const BLOOD: str = r#"fn bfs(g: [str], start: u64, goal: u64) -> u64 {
+    let cols = g[0].len()
+    let rows = g.len()
     let dist: Vec<u64> = []
     for _ in 0..rows * cols { dist.push(u64.MAX) }
     let queue: Vec<u64> = [start]
@@ -12,14 +12,18 @@ const BLOOD: str = r#"pub fn bfs(grid: [str], start: u64, goal: u64) -> u64 {
         let cur = queue[head]
         head += 1u64
         if cur == goal { return dist[cur] }
-        let moves: [i64; 4] = [-1, 1, 0 - cols.to_i64(), cols.to_i64()]
+        let c = cols.to_i64()
+        let moves: [i64; 4] = [-1, 1, 0 - c, c]
         for m in moves {
             let next = cur.to_i64() + m
-            if next < 0 || next >= (rows * cols).to_i64() { continue }
+            let last = (rows * cols).to_i64()
+            if next < 0 { continue }
+            if next >= last { continue }
             let n = next.to_u64()
-            if m == 1 && n / cols != cur / cols { continue }
-            if m == -1 && n / cols != cur / cols { continue }
-            if grid[n / cols].byte(n % cols) == 35u8 { continue }
+            let wrapped = n / cols != cur / cols
+            if wrapped { continue }
+            let ch = g[n / cols].byte(n % cols)
+            if ch == 35u8 { continue }
             if dist[n] != u64.MAX { continue }
             dist[n] = dist[cur] + 1u64
             queue.push(n)
@@ -35,15 +39,20 @@ def bfs(grid, start, goal):
     rows, cols = len(grid), len(grid[0])
     queue = deque([(start, 0)])
     seen = {start}
+    dirs = ((-1, 0), (1, 0), (0, -1), (0, 1))
     while queue:
         (r, c), dist = queue.popleft()
         if (r, c) == goal:
             return dist
-        for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+        for dr, dc in dirs:
             nr, nc = r + dr, c + dc
-            if not (0 <= nr < rows and 0 <= nc < cols):
+            if nr < 0 or nr >= rows:
                 continue
-            if grid[nr][nc] == '#' or (nr, nc) in seen:
+            if nc < 0 or nc >= cols:
+                continue
+            if grid[nr][nc] == '#':
+                continue
+            if (nr, nc) in seen:
                 continue
             seen.add((nr, nc))
             queue.append(((nr, nc), dist + 1))
@@ -54,16 +63,21 @@ const JAVASCRIPT: str = r#"function bfs(grid, start, goal) {
   const cols = grid[0].length;
   const queue = [[start[0], start[1], 0]];
   const seen = new Set([start.join(",")]);
-  const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
-  for (let head = 0; head < queue.length; head++) {
-    const [r, c, dist] = queue[head];
-    if (r === goal[0] && c === goal[1]) return dist;
+  const dirs = [[-1, 0], [1, 0],
+                [0, -1], [0, 1]];
+  for (let h = 0; h < queue.length; h++) {
+    const [r, c, dist] = queue[h];
+    if (r === goal[0] && c === goal[1]) {
+      return dist;
+    }
     for (const [dr, dc] of dirs) {
       const nr = r + dr;
       const nc = c + dc;
       const key = nr + "," + nc;
-      if (nr < 0 || nc < 0 || nr >= rows || nc >= cols) continue;
-      if (grid[nr][nc] === '#' || seen.has(key)) continue;
+      if (nr < 0 || nc < 0) continue;
+      if (nr >= rows || nc >= cols) continue;
+      if (grid[nr][nc] === '#') continue;
+      if (seen.has(key)) continue;
       seen.add(key);
       queue.push([nr, nc, dist + 1]);
     }

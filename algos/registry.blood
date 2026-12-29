@@ -94,6 +94,13 @@ test "registry exposes algorithm modules" {
         let j = (sp.code)(.JavaScript)
         assert b.len() > 0u64 && p.len() > 0u64 && j.len() > 0u64
         assert b != p && b != j && p != j
+        let texts: [str; 3] = [b, p, j]
+        for ti in 0..3u64 {
+            let ls = std.text.lines(texts[ti])
+            for li in 0..ls.len() {
+                assert ls[li].len() <= 50u64
+            }
+        }
     }
     assert lang_at(2u64) == Lang.JavaScript
     assert lang_label(.JavaScript) == "JavaScript"

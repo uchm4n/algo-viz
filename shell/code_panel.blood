@@ -20,7 +20,7 @@ pub fn code_panel(s: vid_pro.State, mut v: ui.View<vid_pro.Msg>) {
         let panel_st = v.style(ui.Style { bg: .Some(p.surface), border_w: 1.0, border: .Some(p.line), radius: 8.0 })
         v.col("code-box", ui.Box { w: .Fill, h: .Fill, style: panel_st }) { mut v =>
             v.scroll("code-scroll", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(16.0) }) { mut v =>
-                let line_st = v.style(ui.Style { color: .Some(p.ink), font: ui.Font.sized(13.0, ui.FACE_MONO) })
+                let line_st = v.style(ui.Style { color: .Some(p.ink), font: ui.Font.sized(12.0, ui.FACE_MONO), text_trim: .Cap })
                 let lines = std.text.lines(code)
                 v.col("lines", ui.Box { w: .Fill, h: .Hug, gap: 3.0 }) { mut v =>
                     for i in 0..lines.len() {

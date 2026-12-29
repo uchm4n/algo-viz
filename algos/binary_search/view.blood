@@ -1,12 +1,15 @@
 namespace vid_pro.algos.binary_search
 
+const TILE_SIZE: f32 = 38.0
+const TILE_GAP: f32 = 8.0
+
 pub fn view(step: u64, mut v: ui.View<vid_pro.Msg>, theme: ui.tokens.Theme) {
     let p = vid_pro.shell.palette(theme)
     let f = vid_pro.algos.binary_search.frame(step)
     let absent = f.outcome is .Absent
-    v.col("search", ui.Box { w: .Fill, h: .Hug, gap: 10.0, align: .Center }) { mut v =>
+    v.col("search", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center }) { mut v =>
         let tag_st = v.style(ui.Style { color: .Some(p.muted), font: ui.Font.sized(11.0, ui.FACE_MEDIUM) })
-        v.row("tiles", ui.Box { w: .Hug, h: .Hug, gap: 10.0, align: .Center }) { mut v =>
+        v.row("tiles", ui.Box { w: .Hug, h: .Hug, gap: TILE_GAP, align: .Center }) { mut v =>
             for i in 0..8u64 {
                 let ii = i.to_i64()
                 let mid = !absent && f.mid >= 0 && ii == f.mid
@@ -28,36 +31,37 @@ pub fn view(step: u64, mut v: ui.View<vid_pro.Msg>, theme: ui.tokens.Theme) {
                     p.muted
                 }
                 let value = ARRAY[i]
-                vid_pro.shell.tile(mut v, "t-${i}", "${value}", fill, ink, 46.0)
+                vid_pro.shell.tile(mut v, "t-${i}", "${value}", fill, ink, TILE_SIZE)
             }
         }
-        v.row("pointers", ui.Box { w: .Hug, h: .Hug, gap: 10.0, align: .Center }) { mut v =>
-            for i in 0..8u64 {
-                let ii = i.to_i64()
-                let lo_here = !absent && ii == f.lo
-                let hi_here = !absent && ii == f.hi
-                let mid_here = !absent && f.mid >= 0 && ii == f.mid
-                let tag: str = if lo_here && mid_here && hi_here {
-                    "lo mid hi"
-                } else if lo_here && mid_here {
-                    "lo mid"
-                } else if mid_here && hi_here {
-                    "mid hi"
-                } else if lo_here && hi_here {
-                    "lo hi"
-                } else if lo_here {
-                    "lo"
-                } else if mid_here {
-                    "mid"
-                } else if hi_here {
-                    "hi"
-                } else {
-                    " "
-                }
-                v.col("ptr-${i}", ui.Box { w: .Fixed { pt: 46.0 }, h: .Hug, align: .Center }) { mut v =>
-                    v.text("tag", tag, tag_st)
+        v.col("pointers", ui.Box { w: .Hug, h: .Hug, gap: 2.0 }) { mut v =>
+            for row in 0..3u64 {
+                let ptr_name: str = if row == 0u64 { "lo" } else if row == 1u64 { "mid" } else { "hi" }
+                v.row("p-${row}", ui.Box { w: .Hug, h: .Hug, gap: TILE_GAP, align: .Center }) { mut v =>
+                    for i in 0..8u64 {
+                        let ii = i.to_i64()
+                        let on: bool = if absent {
+                            false
+                        } else if row == 0u64 {
+                            ii == f.lo
+                        } else if row == 1u64 {
+                            f.mid >= 0 && ii == f.mid
+                        } else {
+                            ii == f.hi
+                        }
+                        let tag: str = if on { ptr_name } else { " " }
+                        v.col("ptr-${i}", ui.Box { w: .Fixed { pt: TILE_SIZE }, h: .Hug, align: .Center }) { mut v =>
+                            v.text("tag", tag, tag_st)
+                        }
+                    }
                 }
             }
         }
     }
+}
+
+// 900px minimum window: (900 - 64 page padding - 20 split gap) / 2 - 36 viz padding = 372pt.
+test "binary search tiles fit the minimum window" {
+    let w = 8.0 * TILE_SIZE + 7.0 * TILE_GAP
+    assert w <= 372.0
 }

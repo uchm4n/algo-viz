@@ -1,14 +1,14 @@
 namespace vid_pro.algos.binary_search
 
-const BLOOD: str = r#"pub fn binary_search(a: [i64], target: i64) -> i64 {
+const BLOOD: str = r#"pub fn binary_search(a: [i64], t: i64) -> i64 {
     let lo: i64 = 0
     let hi: i64 = a.len().to_i64() - 1
     while lo <= hi {
         let mid = (lo + hi) / 2
         let v = a[mid.to_u64()]
-        if v == target {
+        if v == t {
             return mid
-        } else if v < target {
+        } else if v < t {
             lo = mid + 1
         } else {
             hi = mid - 1

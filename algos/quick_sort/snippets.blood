@@ -1,6 +1,6 @@
 namespace vid_pro.algos.quick_sort
 
-const BLOOD: str = r#"fn partition(mut a: [i64], lo: u64, hi: u64) -> u64 {
+const BLOOD: str = r#"fn part(mut a: [i64], lo: u64, hi: u64) -> u64 {
     let pivot = a[hi]
     let i = lo
     for j in lo..hi {
@@ -17,11 +17,11 @@ const BLOOD: str = r#"fn partition(mut a: [i64], lo: u64, hi: u64) -> u64 {
     i
 }
 
-pub fn quick_sort(mut a: [i64], lo: u64, hi: u64) {
+fn qsort(mut a: [i64], lo: u64, hi: u64) {
     if lo < hi {
-        let p = partition(mut a, lo, hi)
-        if p > lo { quick_sort(mut a, lo, p - 1u64) }
-        if p < hi { quick_sort(mut a, p + 1u64, hi) }
+        let p = part(mut a, lo, hi)
+        if p > lo { qsort(mut a, lo, p - 1u64) }
+        if p < hi { qsort(mut a, p + 1u64, hi) }
     }
 }"#
 

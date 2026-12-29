@@ -1,27 +1,37 @@
 namespace vid_pro.algos.dijkstra
 
-const BLOOD: str = r#"pub fn dijkstra(w: [u64], cols: u64, start: u64) -> Vec<u64> {
+const BLOOD: str = r#"fn dijkstra(w: [u64], c: u64,
+            s: u64) -> Vec<u64> {
     let n = w.len()
     let dist: Vec<u64> = []
     let done: Vec<bool> = []
-    for _ in 0..n { dist.push(u64.MAX); done.push(false) }
-    dist[start] = 0
+    for _ in 0..n {
+        dist.push(u64.MAX)
+        done.push(false)
+    }
+    dist[s] = 0
     for _ in 0..n {
         let u = n
         let best = u64.MAX
         for i in 0..n {
-            if !done[i] && dist[i] < best { best = dist[i]; u = i }
+            if !done[i] && dist[i] < best {
+                best = dist[i]
+                u = i
+            }
         }
         if u == n { break }
         done[u] = true
-        let moves: [i64; 4] = [-1, 1, 0 - cols.to_i64(), cols.to_i64()]
+        let cs = c.to_i64()
+        let moves: [i64; 4] = [-1, 1, 0 - cs, cs]
         for m in moves {
             let next = u.to_i64() + m
-            if next < 0 || next >= n.to_i64() { continue }
-            if m == 1 && next.to_u64() / cols != u / cols { continue }
-            if m == -1 && next.to_u64() / cols != u / cols { continue }
+            if next < 0 { continue }
+            if next >= n.to_i64() { continue }
             let v = next.to_u64()
-            if w[v] == 0u64 || done[v] { continue }
+            let wrapped = v / c != u / c
+            if wrapped { continue }
+            if w[v] == 0u64 { continue }
+            if done[v] { continue }
             let alt = dist[u] + w[v]
             if alt < dist[v] { dist[v] = alt }
         }
@@ -50,12 +60,15 @@ const JAVASCRIPT: str = r#"function dijkstra(graph, start) {
   const dist = {};
   const prev = {};
   const unvisited = new Set(Object.keys(graph));
-  for (const node of unvisited) dist[node] = Infinity;
+  for (const node of unvisited) {
+    dist[node] = Infinity;
+  }
   dist[start] = 0;
   while (unvisited.size > 0) {
     let u = null;
     for (const node of unvisited) {
-      if (u === null || dist[node] < dist[u]) u = node;
+      if (u === null) u = node;
+      else if (dist[node] < dist[u]) u = node;
     }
     if (dist[u] === Infinity) break;
     unvisited.delete(u);
