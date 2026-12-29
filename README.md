@@ -1,1 +1,21 @@
 # Visualize Famous Algorithms
+
+A small macOS desktop app written in Blood that visualizes classic algorithms step by step.
+
+Each algorithm shows its code in Blood, Python, or JavaScript next to a live geometric animation, with a caption for the current step and a speed control (0.25×–4×). Light theme is the default; dark theme is in Settings.
+
+What it visualizes:
+
+- **Bubble Sort** — bars compare and swap adjacent values until the list is sorted.
+- **Binary Search** — numbered tiles narrow a sorted range around the target.
+- **Quick Sort** — bars partition around a pivot and settle values into place.
+- **BFS** — a wave expands through a maze grid and highlights the shortest path.
+- **Dijkstra** — weighted maze cells settle cheapest-first to reveal the lowest-cost path.
+
+The drawer menu switches algorithms and opens Settings.
+
+## Run
+
+```sh
+blood run vid_pro.main
+```
