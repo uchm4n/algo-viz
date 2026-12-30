@@ -125,3 +125,13 @@ test "app maze rect sits inside the frame" {
     assert r.x + r.w <= 960.0 && r.y + r.h <= 540.0
     assert r.w > 150.0 && r.h > 110.0
 }
+
+test "app layer shifts left for the explanation card" {
+    let base = app_maze_rect(0u64)
+    let shifted = app_maze_rect(T_PLAY_NS)
+    assert shifted.x < base.x
+    assert shifted.w < base.w
+    assert shifted.x >= 0.0 && shifted.y >= 0.0
+    assert shifted.x + shifted.w <= 960.0 && shifted.y + shifted.h <= 540.0
+    assert shifted.w > 120.0 && shifted.h > 90.0
+}
