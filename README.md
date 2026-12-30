@@ -2,7 +2,7 @@
 
 A small macOS desktop app written in Blood that visualizes classic algorithms step by step.
 
-Each algorithm shows its code in Blood, Python, or JavaScript next to a live geometric animation, with a caption for the current step and a speed control (0.25×–4×). Light theme is the default; dark theme is in Settings.
+Each algorithm shows its code in Blood, Python, or JavaScript next to a live geometric animation, with a caption for the current step, play/pause and loop controls, and a speed control (0.25×–4×). Animations run once and stop on the final step unless looping is turned on. Light theme is the default; dark theme is in Settings.
 
 What it visualizes:
 
@@ -12,7 +12,7 @@ What it visualizes:
 - **BFS** — a wave expands through a maze grid and highlights the shortest path.
 - **Dijkstra** — weighted maze cells settle cheapest-first to reveal the lowest-cost path.
 
-The drawer menu switches algorithms and opens Settings.
+The drawer menu pushes the page aside, switches algorithms, and opens Settings.
 
 ## Run
 

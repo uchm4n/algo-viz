@@ -1,18 +1,72 @@
 namespace algo_viz.shell
 
+priv fn drawer_item<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    active: bool,
+    theme: ui.tokens.Theme,
+    move msg: Msg,
+) {
+    let t = match theme {
+        ui.tokens.Theme.Light => ui.Theme.light()
+        ui.tokens.Theme.Dark => ui.Theme.dark()
+    }
+    let white = ui.Color.from_rgb(0xffffffu32, 1.0)
+    let bg = if active { t.accent } else { ui.Color.clear() }
+    let ink = if active { white } else { t.text }
+    let hover_bg: Option<ui.Color> = if active { .Some(ui.Color.over_srgb(t.accent, white, 0.07)) } else { .None }
+    let pressed_bg: Option<ui.Color> = if active { .Some(ui.Color.over_srgb(t.accent, white, 0.14)) } else { .None }
+    let id = v.scope_id().child(key)
+    let st = v.style(ui.Style {
+        font: ui.Font.aligned(13.0, ui.FACE_MEDIUM, .Left)
+        text_align: .Some(.Left)
+        bg: .Some(bg)
+        hover_bg
+        pressed_bg
+        color: .Some(ink)
+        radius: 6.0
+        pad: ui.Insets { left: 12.0, top: 6.0, right: 12.0, bottom: 6.0 }
+        focus_for: id
+    })
+    v.button_box(key, label, .Fill, .Fixed { pt: 32.0 }, st, move msg)
+}
+
 pub fn menu(s: algo_viz.State, mut v: ui.View<algo_viz.Msg>) {
-    let theme = s.theme
-    ui.kit.drawer(mut v, "menu", s.open, "Menu", theme, ui.kit.DrawerSpec { edge: .Left, size: 260.0 }, algo_viz.Msg.Close) { mut v =>
-        v.col("nav", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
-            let specs = algo_viz.algos.all()
-            for i in 0..specs.len() {
-                let kind: ui.kit.ButtonKind = if i == s.algo && !s.settings { .Primary } else { .Ghost }
-                ui.kit.button(mut v, "item-${i}", specs[i].title, ui.kit.ButtonStyle { kind, size: .Md, fill: true }, theme, algo_viz.Msg.Select(i))
+    let t = match s.theme {
+        ui.tokens.Theme.Light => ui.Theme.light()
+        ui.tokens.Theme.Dark => ui.Theme.dark()
+    }
+    let panel_w: f32 = 260.0
+    let w: f32 = if s.open { panel_w } else { 0.0 }
+    let panel_st = v.style(ui.Style {
+        bg: .Some(t.surface)
+        border_w: 1.0
+        border: .Some(t.subtle.with_alpha(0.35))
+        clip_children: true
+    })
+    v.col("menu", ui.Box { w: .Fixed { pt: w }, h: .Fill, style: panel_st }) { mut v =>
+        v.spring_size()
+        if s.open {
+            let title_st = v.style(ui.Style { color: .Some(t.text), font: ui.Font.sized(16.0, ui.FACE_SEMIBOLD) })
+            v.col("drawer", ui.Box {
+                w: .Fixed { pt: panel_w }
+                h: .Fill
+                gap: 14.0
+                pad: ui.Insets { left: 16.0, top: 48.0, right: 16.0, bottom: 16.0 }
+            }) { mut v =>
+                v.text("title", "Menu", title_st)
+                v.col("nav", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
+                    let specs = algo_viz.algos.all()
+                    for i in 0..specs.len() {
+                        let active = i == s.algo && !s.settings
+                        drawer_item(mut v, "item-${i}", specs[i].title, active, s.theme, algo_viz.Msg.Select(i))
+                    }
+                    v.spacer("grow", .Fill, .Fill)
+                    ui.kit.divider_h(mut v, "sep", s.theme)
+                    drawer_item(mut v, "settings", "Settings", s.settings, s.theme, algo_viz.Msg.Settings)
+                }
             }
-            v.spacer("grow", .Fill, .Fill)
-            ui.kit.divider_h(mut v, "sep", theme)
-            let sk: ui.kit.ButtonKind = if s.settings { .Primary } else { .Ghost }
-            ui.kit.button(mut v, "settings", "Settings", ui.kit.ButtonStyle { kind: sk, size: .Md, fill: true }, theme, algo_viz.Msg.Settings)
         }
     }
 }

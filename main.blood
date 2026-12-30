@@ -9,6 +9,8 @@ pub enum Msg {
     SetTheme(ui.tokens.Theme)
     SetLang(algo_viz.algos.Lang)
     SetSpeed(f32)
+    TogglePlay
+    ToggleLoop
     Tick
 }
 
@@ -21,6 +23,8 @@ pub struct State {
     theme: ui.tokens.Theme = .Light
     speed: f32 = 1.0
     step: u64 = 0
+    playing: bool = true
+    looping: bool = false
 }
 
 pub fn tick_ms(speed: f32) -> i64 {
@@ -38,22 +42,42 @@ pub fn apply(mut s: State, move msg: Msg) {
                 s.algo = i
                 s.settings = false
                 s.step = 0u64
+                s.playing = true
             }
-            s.open = false
         }
         Msg.Settings => {
             s.settings = true
-            s.open = false
         }
         Msg.SetTheme(t) => s.theme = t
         Msg.SetLang(l) => s.lang = l
         Msg.SetSpeed(v) => s.speed = v
-        Msg.Tick => {
-            if !s.settings {
+        Msg.TogglePlay => {
+            if s.playing {
+                s.playing = false
+            } else {
                 let specs = algo_viz.algos.all()
                 let count = (specs[s.algo].step_count)()
-                s.step += 1u64
-                if s.step >= count { s.step = 0u64 }
+                if count > 0u64 && s.step >= count - 1u64 { s.step = 0u64 }
+                s.playing = true
+            }
+        }
+        Msg.ToggleLoop => s.looping = !s.looping
+        Msg.Tick => {
+            if !s.settings && s.playing {
+                let specs = algo_viz.algos.all()
+                let count = (specs[s.algo].step_count)()
+                if count > 0u64 {
+                    if s.step + 1u64 >= count {
+                        if s.looping {
+                            s.step = 0u64
+                        } else {
+                            s.step = count - 1u64
+                            s.playing = false
+                        }
+                    } else {
+                        s.step += 1u64
+                    }
+                }
             }
         }
     }
@@ -76,26 +100,30 @@ fn shell(s: State, mut sh: ui.app.Shell<Win, Msg>) {
 fn draw(_w: Win, s: State, mut v: ui.View<Msg>) {
     let p = algo_viz.shell.palette(s.theme)
     let root_st = v.style(ui.Style { bg: .Some(p.bg) })
-    v.stack("root", ui.Box { style: root_st, w: .Fill, h: .Fill }) { mut v =>
-        v.col("page", ui.Box {
-            w: .Fill
-            h: .Fill
-            pad: ui.Insets { left: 32.0, top: 78.0, right: 32.0, bottom: 24.0 }
-        }) { mut v =>
-            if s.settings {
-                algo_viz.shell.settings_page(s, mut v)
-            } else {
-                algo_viz.shell.algo_page(s, mut v)
+    v.row("root", ui.Box { style: root_st, w: .Fill, h: .Fill }) { mut v =>
+        algo_viz.shell.menu(s, mut v)
+        v.stack("main", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            v.col("page", ui.Box {
+                w: .Fill
+                h: .Fill
+                pad: ui.Insets { left: 32.0, top: 78.0, right: 32.0, bottom: 24.0 }
+            }) { mut v =>
+                if s.settings {
+                    algo_viz.shell.settings_page(s, mut v)
+                } else {
+                    algo_viz.shell.algo_page(s, mut v)
+                }
+            }
+            v.row("bar", ui.Box {
+                w: .Hug
+                h: .Hug
+                pad: ui.Insets { left: 16.0, top: 36.0, right: 0.0, bottom: 0.0 }
+            }) { mut v =>
+                let menu_label = if s.open { "Close menu" } else { "Open menu" }
+                let menu_msg: Msg = if s.open { Msg.Close } else { Msg.Open }
+                ui.kit.icon_button(mut v, "menu", menu_label, "line.3.horizontal", .Lg, .Ghost, s.theme, menu_msg)
             }
         }
-        v.row("bar", ui.Box {
-            w: .Hug
-            h: .Hug
-            pad: ui.Insets { left: 16.0, top: 40.0, right: 0.0, bottom: 0.0 }
-        }) { mut v =>
-            ui.kit.icon_button(mut v, "menu", "Open menu", "line.3.horizontal", .Md, .Ghost, s.theme, Msg.Open)
-        }
-        algo_viz.shell.menu(s, mut v)
     }
 }
 
@@ -125,32 +153,95 @@ test "state defaults and transitions" {
     assert s.speed == 1.0
     assert !s.open && !s.settings
     assert s.step == 0u64
+    assert s.playing && !s.looping
     apply(mut s, Msg.Open)
     assert s.open
     apply(mut s, Msg.Close)
     assert !s.open
     apply(mut s, Msg.Open)
     apply(mut s, Msg.Select(0u64))
-    assert !s.open && !s.settings && s.algo == 0u64 && s.step == 0u64
+    assert s.open && !s.settings && s.algo == 0u64 && s.step == 0u64
     apply(mut s, Msg.Settings)
-    assert s.settings && !s.open
+    assert s.settings && s.open
     let frozen = s.step
     apply(mut s, Msg.Tick)
     assert s.step == frozen
     apply(mut s, Msg.Select(0u64))
-    assert !s.settings
-    for _ in 0..30u64 { apply(mut s, Msg.Tick) }
-    assert s.step == 0u64
+    assert !s.settings && s.playing
+    for _ in 0..29u64 { apply(mut s, Msg.Tick) }
+    assert s.step == 29u64 && s.playing
     apply(mut s, Msg.Tick)
-    assert s.step == 1u64
+    assert s.step == 29u64 && !s.playing
+    apply(mut s, Msg.Tick)
+    assert s.step == 29u64 && !s.playing
     apply(mut s, Msg.Select(99u64))
-    assert s.algo == 0u64
+    assert s.algo == 0u64 && !s.playing
     apply(mut s, Msg.SetTheme(.Dark))
     assert s.theme is .Dark
     apply(mut s, Msg.SetLang(.Python))
     assert s.lang is .Python
     apply(mut s, Msg.SetSpeed(2.0))
     assert s.speed == 2.0
+}
+
+test "play toggles pause, resume and replay" {
+    let s = State {}
+    for _ in 0..2u64 { apply(mut s, Msg.Tick) }
+    assert s.step == 2u64 && s.playing
+    apply(mut s, Msg.TogglePlay)
+    assert !s.playing
+    apply(mut s, Msg.Tick)
+    assert s.step == 2u64 && !s.playing
+    apply(mut s, Msg.TogglePlay)
+    assert s.playing && s.step == 2u64
+    apply(mut s, Msg.Tick)
+    assert s.step == 3u64
+    for _ in 0..27u64 { apply(mut s, Msg.Tick) }
+    assert s.step == 29u64 && !s.playing
+    apply(mut s, Msg.TogglePlay)
+    assert s.step == 0u64 && s.playing
+    apply(mut s, Msg.Tick)
+    assert s.step == 1u64 && s.playing
+}
+
+test "loop wraps at the end and stays on across select" {
+    let s = State {}
+    apply(mut s, Msg.ToggleLoop)
+    assert s.looping
+    for _ in 0..30u64 { apply(mut s, Msg.Tick) }
+    assert s.step == 0u64 && s.playing
+    apply(mut s, Msg.Tick)
+    assert s.step == 1u64
+    apply(mut s, Msg.Select(1u64))
+    assert s.algo == 1u64 && s.step == 0u64 && s.playing && s.looping
+    apply(mut s, Msg.ToggleLoop)
+    assert !s.looping
+    let count = (algo_viz.algos.all()[1u64].step_count)()
+    for _ in 0..(count - 1u64) { apply(mut s, Msg.Tick) }
+    assert s.step == count - 1u64 && s.playing
+    apply(mut s, Msg.Tick)
+    assert s.step == count - 1u64 && !s.playing
+}
+
+test "drawer folds only on close" {
+    let s = State {}
+    apply(mut s, Msg.Open)
+    apply(mut s, Msg.Select(2u64))
+    assert s.open && s.algo == 2u64
+    apply(mut s, Msg.Settings)
+    assert s.open && s.settings
+    apply(mut s, Msg.Select(0u64))
+    assert s.open && !s.settings
+    apply(mut s, Msg.Close)
+    assert !s.open
+}
+
+test "select restarts a paused run" {
+    let s = State {}
+    apply(mut s, Msg.TogglePlay)
+    assert !s.playing
+    apply(mut s, Msg.Select(2u64))
+    assert s.algo == 2u64 && s.step == 0u64 && s.playing && !s.looping
 }
 
 test "speed maps to tick interval" {
