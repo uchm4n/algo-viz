@@ -1,4 +1,4 @@
-namespace vid_pro.algos
+namespace algo_viz.algos
 
 @derive(Copy, Eq)
 pub enum Lang { Blood, Python, JavaScript }
@@ -8,7 +8,7 @@ pub struct AlgoSpec {
     pub summary: str
     pub step_count: fn() -> u64
     pub caption: fn(u64) -> str
-    pub view: fn(u64, mut ui.View<vid_pro.Msg>, ui.tokens.Theme) -> ()
+    pub view: fn(u64, mut ui.View<algo_viz.Msg>, ui.tokens.Theme) -> ()
     pub code: fn(Lang) -> str
 }
 
@@ -33,42 +33,42 @@ pub fn all() -> [AlgoSpec; 5] {
         AlgoSpec {
             title: "Bubble Sort"
             summary: "Repeatedly swap adjacent values that are out of order until the list is sorted."
-            step_count: vid_pro.algos.bubble.step_count
-            caption: vid_pro.algos.bubble.caption
-            view: vid_pro.algos.bubble.view
-            code: vid_pro.algos.bubble.code
+            step_count: algo_viz.algos.bubble.step_count
+            caption: algo_viz.algos.bubble.caption
+            view: algo_viz.algos.bubble.view
+            code: algo_viz.algos.bubble.code
         }
         AlgoSpec {
             title: "Binary Search"
             summary: "Halve a sorted range by comparing the middle value with the target."
-            step_count: vid_pro.algos.binary_search.step_count
-            caption: vid_pro.algos.binary_search.caption
-            view: vid_pro.algos.binary_search.view
-            code: vid_pro.algos.binary_search.code
+            step_count: algo_viz.algos.binary_search.step_count
+            caption: algo_viz.algos.binary_search.caption
+            view: algo_viz.algos.binary_search.view
+            code: algo_viz.algos.binary_search.code
         }
         AlgoSpec {
             title: "Quick Sort"
             summary: "Partition around a pivot, placing it in its final position, then sort both sides."
-            step_count: vid_pro.algos.quick_sort.step_count
-            caption: vid_pro.algos.quick_sort.caption
-            view: vid_pro.algos.quick_sort.view
-            code: vid_pro.algos.quick_sort.code
+            step_count: algo_viz.algos.quick_sort.step_count
+            caption: algo_viz.algos.quick_sort.caption
+            view: algo_viz.algos.quick_sort.view
+            code: algo_viz.algos.quick_sort.code
         }
         AlgoSpec {
             title: "BFS"
             summary: "Explore a maze level by level with a queue; the first path found is the shortest."
-            step_count: vid_pro.algos.bfs.step_count
-            caption: vid_pro.algos.bfs.caption
-            view: vid_pro.algos.bfs.view
-            code: vid_pro.algos.bfs.code
+            step_count: algo_viz.algos.bfs.step_count
+            caption: algo_viz.algos.bfs.caption
+            view: algo_viz.algos.bfs.view
+            code: algo_viz.algos.bfs.code
         }
         AlgoSpec {
             title: "Dijkstra"
             summary: "Repeatedly settle the cheapest frontier cell to find the lowest-cost path through a weighted maze."
-            step_count: vid_pro.algos.dijkstra.step_count
-            caption: vid_pro.algos.dijkstra.caption
-            view: vid_pro.algos.dijkstra.view
-            code: vid_pro.algos.dijkstra.code
+            step_count: algo_viz.algos.dijkstra.step_count
+            caption: algo_viz.algos.dijkstra.caption
+            view: algo_viz.algos.dijkstra.view
+            code: algo_viz.algos.dijkstra.code
         }
     ]
 }

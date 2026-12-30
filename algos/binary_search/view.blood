@@ -1,11 +1,11 @@
-namespace vid_pro.algos.binary_search
+namespace algo_viz.algos.binary_search
 
 const TILE_SIZE: f32 = 38.0
 const TILE_GAP: f32 = 8.0
 
-pub fn view(step: u64, mut v: ui.View<vid_pro.Msg>, theme: ui.tokens.Theme) {
-    let p = vid_pro.shell.palette(theme)
-    let f = vid_pro.algos.binary_search.frame(step)
+pub fn view(step: u64, mut v: ui.View<algo_viz.Msg>, theme: ui.tokens.Theme) {
+    let p = algo_viz.shell.palette(theme)
+    let f = algo_viz.algos.binary_search.frame(step)
     let absent = f.outcome is .Absent
     v.col("search", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center }) { mut v =>
         let tag_st = v.style(ui.Style { color: .Some(p.muted), font: ui.Font.sized(11.0, ui.FACE_MEDIUM) })
@@ -31,7 +31,7 @@ pub fn view(step: u64, mut v: ui.View<vid_pro.Msg>, theme: ui.tokens.Theme) {
                     p.muted
                 }
                 let value = ARRAY[i]
-                vid_pro.shell.tile(mut v, "t-${i}", "${value}", fill, ink, TILE_SIZE)
+                algo_viz.shell.tile(mut v, "t-${i}", "${value}", fill, ink, TILE_SIZE)
             }
         }
         v.col("pointers", ui.Box { w: .Hug, h: .Hug, gap: 2.0 }) { mut v =>

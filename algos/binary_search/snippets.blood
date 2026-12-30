@@ -1,4 +1,4 @@
-namespace vid_pro.algos.binary_search
+namespace algo_viz.algos.binary_search
 
 const BLOOD: str = r#"pub fn binary_search(a: [i64], t: i64) -> i64 {
     let lo: i64 = 0
@@ -41,11 +41,11 @@ const JAVASCRIPT: str = r#"function binarySearch(a, target) {
   return -1;
 }"#
 
-pub fn code(lang: vid_pro.algos.Lang) -> str {
+pub fn code(lang: algo_viz.algos.Lang) -> str {
     match lang {
-        vid_pro.algos.Lang.Blood => BLOOD
-        vid_pro.algos.Lang.Python => PYTHON
-        vid_pro.algos.Lang.JavaScript => JAVASCRIPT
+        algo_viz.algos.Lang.Blood => BLOOD
+        algo_viz.algos.Lang.Python => PYTHON
+        algo_viz.algos.Lang.JavaScript => JAVASCRIPT
     }
 }
 

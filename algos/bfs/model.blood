@@ -1,4 +1,4 @@
-namespace vid_pro.algos.bfs
+namespace algo_viz.algos.bfs
 
 pub const COLS: u64 = 11u64
 pub const ROWS: u64 = 7u64

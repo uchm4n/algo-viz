@@ -1,4 +1,4 @@
-namespace vid_pro.algos.bubble
+namespace algo_viz.algos.bubble
 
 pub const INPUT: [i64; 8] = [7, 3, 9, 1, 5, 8, 2, 6]
 

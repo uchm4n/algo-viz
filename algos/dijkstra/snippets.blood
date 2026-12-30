@@ -1,4 +1,4 @@
-namespace vid_pro.algos.dijkstra
+namespace algo_viz.algos.dijkstra
 
 const BLOOD: str = r#"fn dijkstra(w: [u64], c: u64,
             s: u64) -> Vec<u64> {
@@ -83,11 +83,11 @@ const JAVASCRIPT: str = r#"function dijkstra(graph, start) {
   return { dist, prev };
 }"#
 
-pub fn code(lang: vid_pro.algos.Lang) -> str {
+pub fn code(lang: algo_viz.algos.Lang) -> str {
     match lang {
-        vid_pro.algos.Lang.Blood => BLOOD
-        vid_pro.algos.Lang.Python => PYTHON
-        vid_pro.algos.Lang.JavaScript => JAVASCRIPT
+        algo_viz.algos.Lang.Blood => BLOOD
+        algo_viz.algos.Lang.Python => PYTHON
+        algo_viz.algos.Lang.JavaScript => JAVASCRIPT
     }
 }
 

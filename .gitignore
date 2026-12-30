@@ -6,7 +6,7 @@
 *.exp
 *.o
 *.obj
-/vid_pro
+/algo_viz
 .idea/
 .openidea/
 .fresh/

@@ -1,4 +1,4 @@
-namespace vid_pro.algos.bubble
+namespace algo_viz.algos.bubble
 
 const BLOOD: str = r#"pub fn bubble_sort(mut a: [i64]) {
     let n = a.len()
@@ -32,11 +32,11 @@ const JAVASCRIPT: str = r#"function bubbleSort(a) {
   return a;
 }"#
 
-pub fn code(lang: vid_pro.algos.Lang) -> str {
+pub fn code(lang: algo_viz.algos.Lang) -> str {
     match lang {
-        vid_pro.algos.Lang.Blood => BLOOD
-        vid_pro.algos.Lang.Python => PYTHON
-        vid_pro.algos.Lang.JavaScript => JAVASCRIPT
+        algo_viz.algos.Lang.Blood => BLOOD
+        algo_viz.algos.Lang.Python => PYTHON
+        algo_viz.algos.Lang.JavaScript => JAVASCRIPT
     }
 }
 

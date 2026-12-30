@@ -1,4 +1,4 @@
-namespace vid_pro.algos.dijkstra
+namespace algo_viz.algos.dijkstra
 
 pub const COLS: u64 = 8u64
 pub const ROWS: u64 = 6u64

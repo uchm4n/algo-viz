@@ -1,4 +1,4 @@
-namespace vid_pro.shell
+namespace algo_viz.shell
 
 pub struct Palette {
     pub bg: ui.Color
@@ -52,8 +52,8 @@ pub fn palette(theme: ui.tokens.Theme) -> Palette {
 }
 
 test "palette light and dark differ" {
-    let l = vid_pro.shell.palette(.Light)
-    let d = vid_pro.shell.palette(.Dark)
+    let l = algo_viz.shell.palette(.Light)
+    let d = algo_viz.shell.palette(.Dark)
     assert l.bg != d.bg
     assert l.ink != d.ink
     assert l.brick != d.brick

@@ -1,4 +1,4 @@
-namespace vid_pro.algos.quick_sort
+namespace algo_viz.algos.quick_sort
 
 pub const INPUT: [i64; 8] = [7, 2, 9, 4, 6, 1, 8, 3]
 

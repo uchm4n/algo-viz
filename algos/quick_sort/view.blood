@@ -1,8 +1,8 @@
-namespace vid_pro.algos.quick_sort
+namespace algo_viz.algos.quick_sort
 
-pub fn view(step: u64, mut v: ui.View<vid_pro.Msg>, theme: ui.tokens.Theme) {
-    let p = vid_pro.shell.palette(theme)
-    let f = vid_pro.algos.quick_sort.frame(step)
+pub fn view(step: u64, mut v: ui.View<algo_viz.Msg>, theme: ui.tokens.Theme) {
+    let p = algo_viz.shell.palette(theme)
+    let f = algo_viz.algos.quick_sort.frame(step)
     v.col("bars", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .Center }) { mut v =>
         v.row("row", ui.Box { w: .Hug, h: .Hug, gap: 12.0, align: .End }) { mut v =>
             for i in 0..8u64 {
@@ -33,7 +33,7 @@ pub fn view(step: u64, mut v: ui.View<vid_pro.Msg>, theme: ui.tokens.Theme) {
                 } else {
                     ""
                 }
-                vid_pro.shell.bar(mut v, "b-${i}", "${value}", tag, value.to_f32() / 9.0, fill, p.ink, 180.0, 34.0)
+                algo_viz.shell.bar(mut v, "b-${i}", "${value}", tag, value.to_f32() / 9.0, fill, p.ink, 180.0, 34.0)
             }
         }
     }

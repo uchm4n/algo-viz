@@ -1,4 +1,4 @@
-namespace vid_pro.algos.bfs
+namespace algo_viz.algos.bfs
 
 const BLOOD: str = r#"fn bfs(g: [str], start: u64, goal: u64) -> u64 {
     let cols = g[0].len()
@@ -85,11 +85,11 @@ const JAVASCRIPT: str = r#"function bfs(grid, start, goal) {
   return -1;
 }"#
 
-pub fn code(lang: vid_pro.algos.Lang) -> str {
+pub fn code(lang: algo_viz.algos.Lang) -> str {
     match lang {
-        vid_pro.algos.Lang.Blood => BLOOD
-        vid_pro.algos.Lang.Python => PYTHON
-        vid_pro.algos.Lang.JavaScript => JAVASCRIPT
+        algo_viz.algos.Lang.Blood => BLOOD
+        algo_viz.algos.Lang.Python => PYTHON
+        algo_viz.algos.Lang.JavaScript => JAVASCRIPT
     }
 }
 

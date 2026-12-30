@@ -1,4 +1,4 @@
-namespace vid_pro.shell
+namespace algo_viz.shell
 
 priv fn speed_text(speed: f32) -> str {
     let q = (speed * 100.0).to_i64()
@@ -13,9 +13,9 @@ priv fn speed_text(speed: f32) -> str {
     }
 }
 
-pub fn algo_page(s: vid_pro.State, mut v: ui.View<vid_pro.Msg>) {
-    let p = vid_pro.shell.palette(s.theme)
-    let specs = vid_pro.algos.all()
+pub fn algo_page(s: algo_viz.State, mut v: ui.View<algo_viz.Msg>) {
+    let p = algo_viz.shell.palette(s.theme)
+    let specs = algo_viz.algos.all()
     let spec = specs[s.algo]
     v.col("algo-page", ui.Box { w: .Fill, h: .Fill, gap: 12.0 }) { mut v =>
         let title_st = v.style(ui.Style { color: .Some(p.ink), font: ui.Font.sized(22.0, ui.FACE_SEMIBOLD) })
@@ -24,7 +24,7 @@ pub fn algo_page(s: vid_pro.State, mut v: ui.View<vid_pro.Msg>) {
         v.text("summary", spec.summary, summary_st)
         v.row("split", ui.Box { w: .Fill, h: .Fill, gap: 20.0 }) { mut v =>
             v.col("code", ui.Box { w: .Fill, h: .Fill }) { mut v =>
-                vid_pro.shell.code_panel(s, mut v)
+                algo_viz.shell.code_panel(s, mut v)
             }
             let viz_st = v.style(ui.Style { bg: .Some(p.surface), border_w: 1.0, border: .Some(p.line), radius: 8.0 })
             v.col("viz", ui.Box { w: .Fill, h: .Fill, gap: 12.0, pad: ui.Insets.all(18.0), style: viz_st }) { mut v =>
@@ -37,7 +37,7 @@ pub fn algo_page(s: vid_pro.State, mut v: ui.View<vid_pro.Msg>) {
                 v.text("caption", (spec.caption)(s.step), caption_st)
                 v.row("speed-row", ui.Box { w: .Fill, h: .Hug, gap: 12.0, align: .Center }) { mut v =>
                     v.text("speed-label", "Speed", speed_label_st)
-                    ui.kit.slider(mut v, "speed", "", s.speed, ui.kit.SliderSpec { min: 0.25, max: 4.0, step: 0.25, width: 220.0 }, s.theme, vid_pro.Msg.SetSpeed)
+                    ui.kit.slider(mut v, "speed", "", s.speed, ui.kit.SliderSpec { min: 0.25, max: 4.0, step: 0.25, width: 220.0 }, s.theme, algo_viz.Msg.SetSpeed)
                     v.text("speed-value", speed_text(s.speed), speed_val_st)
                 }
             }

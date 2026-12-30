@@ -17,5 +17,5 @@ The drawer menu switches algorithms and opens Settings.
 ## Run
 
 ```sh
-blood run vid_pro.main
+blood run algo_viz.main
 ```

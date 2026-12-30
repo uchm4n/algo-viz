@@ -1,4 +1,4 @@
-namespace vid_pro.shell
+namespace algo_viz.shell
 
 pub fn bar<Msg>(
     mut v: ui.View<Msg>,

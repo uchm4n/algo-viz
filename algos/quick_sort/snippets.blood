@@ -1,4 +1,4 @@
-namespace vid_pro.algos.quick_sort
+namespace algo_viz.algos.quick_sort
 
 const BLOOD: str = r#"fn part(mut a: [i64], lo: u64, hi: u64) -> u64 {
     let pivot = a[hi]
@@ -63,11 +63,11 @@ function quickSort(a, lo, hi) {
   }
 }"#
 
-pub fn code(lang: vid_pro.algos.Lang) -> str {
+pub fn code(lang: algo_viz.algos.Lang) -> str {
     match lang {
-        vid_pro.algos.Lang.Blood => BLOOD
-        vid_pro.algos.Lang.Python => PYTHON
-        vid_pro.algos.Lang.JavaScript => JAVASCRIPT
+        algo_viz.algos.Lang.Blood => BLOOD
+        algo_viz.algos.Lang.Python => PYTHON
+        algo_viz.algos.Lang.JavaScript => JAVASCRIPT
     }
 }
 

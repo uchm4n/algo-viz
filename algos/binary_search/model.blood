@@ -1,4 +1,4 @@
-namespace vid_pro.algos.binary_search
+namespace algo_viz.algos.binary_search
 
 pub const ARRAY: [i64; 8] = [1, 3, 5, 7, 9, 11, 13, 15]
 pub const TARGET: i64 = 13
