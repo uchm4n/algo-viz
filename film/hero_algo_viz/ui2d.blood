@@ -814,6 +814,9 @@ pub fn draw_frame(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Sta
         stage.fill_polygon(arrow_pts(sp.0, sp.1, 1.22 * xf.sx), p.on_brick, 1.0)
         stage.fill_polygon(arrow_pts(sp.0, sp.1, xf.sx), p.ink, 1.0)
         stage.layer_end(v)
+        stage.layer_begin(v, bloodshot.gpu.LayerTransform {})
+        draw_dust_nodes(mut v, t_ns)
+        stage.layer_end(v)
     }
 }
 
@@ -848,6 +851,9 @@ pub fn draw_overlay(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.S
         draw_page(mut v, mut stage, p, 4u64, 0u64, t_ns, false)
         draw_cursor(mut v, mut stage, p, t_ns)
         stage.layer_end(v)
+        stage.layer_begin(v, bloodshot.gpu.LayerTransform {})
+        draw_dust_nodes(mut v, t_ns)
+        stage.layer_end(v)
     }
 }
 
@@ -862,13 +868,71 @@ pub fn draw_fade(mut v: ui.View<bloodshot.PreviewMsg>, t_ns: u64) {
     }
 }
 
-/// End card backdrop (28.0–30.0 s). Task 8 adds the wordmark and chips.
+// ---------------------------------------------------------------------- Dust
+
+priv fn hash01(i: u64, salt: u64) -> f32 {
+    let v = std.f32.sin(i.to_f32() * 12.9898 + salt.to_f32() * 78.233) * 43758.5453
+    let f = v - std.f32.floor(v)
+    if f < 0.0 { -f } else { f }
+}
+
+pub fn draw_dust_nodes(mut v: ui.View<bloodshot.PreviewMsg>, t_ns: u64) {
+    let p = palette()
+    let t_s = t_ns.to_f32() / 1_000_000_000.0
+    let settle = 1.0 - 0.55 * bloodshot.ease_at(bloodshot.Ease.Smoothstep, bloodshot.ramp(t_ns, T_END_NS, 2_000_000_000u64))
+    let total: u64 = if t_ns >= T_PLAY_NS { 72u64 } else { 48u64 }
+    for i in 0..total {
+        let layer = i % 3u64
+        let size = 1.5 + layer.to_f32() * 0.9 + hash01(i, 3u64) * 1.2
+        let x0 = 30.0 + hash01(i, 1u64) * 900.0
+        let y0 = 30.0 + hash01(i, 2u64) * 480.0
+        let ph1 = hash01(i, 4u64) * 2.0 * std.f32.PI
+        let ph2 = hash01(i, 5u64) * 2.0 * std.f32.PI
+        let ax = (8.0 + 12.0 * hash01(i, 6u64)) * settle
+        let ay = (6.0 + 10.0 * hash01(i, 7u64)) * settle
+        let period = 9.0 + 4.0 * hash01(i, 8u64)
+        let ang = 2.0 * std.f32.PI * t_s / period
+        let x = x0 + ax * std.f32.sin(ang + ph1)
+        let y = y0 + ay * std.f32.sin(ang * 0.8 + ph2) - 4.0 * settle * std.f32.sin(ang * 0.5 + ph1)
+        let choice = i % 4u64
+        let col: ui.Color = if choice == 0u64 {
+            p.surface.with_alpha(0.55)
+        } else if choice == 1u64 {
+            p.ochre.with_alpha(0.22)
+        } else if choice == 2u64 {
+            p.brick_soft.with_alpha(0.50)
+        } else {
+            p.muted.with_alpha(0.14)
+        }
+        fpanel(mut v, "dust-${i}", x - size * 0.5, y - size * 0.5, size, size, size * 0.5, col)
+    }
+}
+
+/// End card (28.0–30.0 s): wordmark, subtitle, five palette chips, settling dust.
 pub fn draw_end(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t_ns: u64) {
     let p = palette()
-    let _ = stage
-    let _ = t_ns
     let root_st = v.style(ui.Style { bg: .Some(p.bg) })
     v.stack("root", ui.Box { style: root_st, w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
-        let _ = bloodshot.draw_panel(mut v, "end-bg", ui.Rect.new(0.0, 0.0, 960.0, 540.0), bloodshot.PanelSpec { fill: p.bg })
+        let e = bloodshot.ease_at(bloodshot.Ease.snap(), bloodshot.ramp(t_ns, T_END_NS, 600_000_000u64))
+        let sc = 0.97 + 0.03 * e
+        stage.layer_begin(v, bloodshot.gpu.LayerTransform { anchor_x: 480.0, anchor_y: 270.0, sx: sc, sy: sc })
+        let word = "algo-viz"
+        let wsz = 56.0
+        let ww = bloodshot.text_w(word, wsz, ui.FACE_SEMIBOLD)
+        ftext(mut v, mut stage, "end-title", word, 480.0 - ww * 0.5, 196.0, wsz, ui.FACE_SEMIBOLD, p.ink)
+        let sub = "Visualize famous algorithms"
+        let ssz = 16.0
+        let sw = bloodshot.text_w(sub, ssz, ui.FACE_REGULAR)
+        ftext(mut v, mut stage, "end-sub", sub, 480.0 - sw * 0.5, 284.0, ssz, ui.FACE_REGULAR, p.muted)
+        let chips: [ui.Color; 5] = [p.brick, p.ochre, p.olive, p.brick_soft, p.wall]
+        let cw = 12.0
+        let gap = 10.0
+        let total = 5.0 * cw + 4.0 * gap
+        let x0 = 480.0 - total * 0.5
+        for i in 0..5u64 {
+            fpanel(mut v, "end-chip-${i}", x0 + i.to_f32() * (cw + gap), 332.0, cw, cw, 3.0, chips[i])
+        }
+        draw_dust_nodes(mut v, t_ns)
+        stage.layer_end(v)
     }
 }

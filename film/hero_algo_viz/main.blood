@@ -23,6 +23,7 @@ impl bloodshot.Painter for FilmRig {
                 if t_ns >= T_FADE_NS {
                     draw_fade(mut v, t_ns)
                 }
+                draw_dust_nodes(mut v, t_ns)
             }
         } else {
             draw_end(mut v, mut stage, t_ns)
