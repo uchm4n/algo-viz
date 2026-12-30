@@ -321,13 +321,37 @@ priv fn draw_code_panel(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodsh
     draw_code(mut v, mut stage, p, algo_code(algo), PAGE_LEFT + 16.0, 197.0, scroll, 23u64, visible_chars)
 }
 
-priv fn draw_bubble_viz(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, p: Palette, step: u64) {
-    let f = bubble_frame(step)
+priv fn tour_key(algo: u64, t_ns: u64) -> (u64, u64, f32) {
+    let count = algo_steps(algo)
+    if count <= 1u64 || algo >= 4u64 { return (0u64, 0u64, 0.0) }
+    let (start, end) = tour_window(algo)
+    let last = count - 1u64
+    if t_ns <= start { return (0u64, 0u64, 0.0) }
+    if t_ns >= end { return (last, last, 0.0) }
+    let intervals = if count >= 5u64 { 4u64 } else { last }
+    if intervals < 1u64 { return (0u64, 0u64, 0.0) }
+    let span = end - start
+    let pos = ((t_ns - start) * intervals) / span
+    let k = if pos >= intervals { intervals - 1u64 } else { pos }
+    let t0 = start + (span * k) / intervals
+    let t1 = start + (span * (k + 1u64)) / intervals
+    let s0 = (last * k) / intervals
+    let s1 = (last * (k + 1u64)) / intervals
+    let u = if t_ns <= t0 { 0.0 } else if t_ns >= t1 { 1.0 } else { (t_ns - t0).to_f32() / (t1 - t0).to_f32() }
+    (s0, s1, bloodshot.ease_at(bloodshot.Ease.snap(), u))
+}
+
+priv fn draw_bubble_viz(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, p: Palette, t_ns: u64) {
+    let (s0, s1, phase) = tour_key(0u64, t_ns)
+    let f = bubble_frame(s0)
+    let nxt = bubble_frame(s1)
     let total_w = 8.0 * 34.0 + 7.0 * 12.0
     let x0 = MAZE_CX - total_w * 0.5
     let base_y = VIZ_VISUAL_CY - 113.0 + 180.0
     for i in 0..8u64 {
-        let value = f.values[i]
+        let v_from = f.values[i].to_f32()
+        let v_to = nxt.values[i].to_f32()
+        let v_now = v_from + (v_to - v_from) * phase
         let active = f.a >= 0 && (i.to_i64() == f.a || i.to_i64() == f.b)
         let fill: ui.Color = if active && f.swapped {
             p.brick_deep
@@ -338,20 +362,218 @@ priv fn draw_bubble_viz(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodsh
         } else {
             p.tile
         }
-        let bh = value.to_f32() / 9.0 * 180.0
+        let bh = v_now / 9.0 * 180.0
         let bx = x0 + i.to_f32() * 46.0
         apanel(mut v, "bar-${i}", bx, base_y - bh, 34.0, bh, 4.0, fill)
-        acenter_text(mut v, mut stage, "bar-v-${i}", "${value}", bx + 17.0, base_y + 4.0, 12.0, ui.FACE_MEDIUM, p.ink)
     }
 }
 
-priv fn draw_viz_panel(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, p: Palette, algo: u64, step: u64) {
+priv fn atile(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, key: str, ax: f32, ay: f32, asize: f32, fill: ui.Color, label: str, ink: ui.Color) {
+    apanel(mut v, key, ax, ay, asize, asize, 6.0, fill)
+    if label.len() > 0u64 {
+        let lh_app = 13.0 * 1.2307693
+        acenter_text(mut v, mut stage, "${key}-l", label, ax + asize * 0.5, ay + (asize - lh_app) * 0.5, 13.0, ui.FACE_SEMIBOLD, ink)
+    }
+}
+
+priv fn legend_row(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, p: Palette, labels: [str; 4], colors: [ui.Color; 4], acx: f32, ay: f32) {
+    let total = 0.0
+    for i in 0..4u64 {
+        total += fs(10.0 + 6.0 + 14.0) + bloodshot.text_w(labels[i], fs(11.0), ui.FACE_REGULAR)
+    }
+    total -= fs(14.0)
+    let x = fx(acx) - total * 0.5
+    let y = fy(ay)
+    let lh = bloodshot.line_height(fs(11.0))
+    let sw = fs(10.0)
+    for i in 0..4u64 {
+        let _ = bloodshot.draw_panel(mut v, "lg-s-${i}", ui.Rect.new(x, y + (lh - sw) * 0.5, sw, sw), bloodshot.PanelSpec { radius: fs(3.0), fill: colors[i] })
+        x += sw + fs(6.0)
+        bloodshot.draw_text(mut v, mut stage, "lg-t-${i}", labels[i], bloodshot.TextSpec { x, y, size_pt: fs(11.0), face: ui.FACE_REGULAR, ink: p.muted })
+        x += bloodshot.text_w(labels[i], fs(11.0), ui.FACE_REGULAR) + fs(14.0)
+    }
+}
+
+priv fn pointer_text(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, key: str, label: str, col: f32, x0: f32, y_base: f32, row: u64, ink: ui.Color) {
+    let s = fs(11.0)
+    let w = bloodshot.text_w(label, s, ui.FACE_MEDIUM)
+    bloodshot.draw_text(mut v, mut stage, key, label, bloodshot.TextSpec {
+        x: fx(x0 + col * 46.0 + 19.0) - w * 0.5, y: fy(y_base + row.to_f32() * 15.5), size_pt: s, face: ui.FACE_MEDIUM, ink
+    })
+}
+
+priv fn draw_binary_viz(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, p: Palette, t_ns: u64) {
+    let (k0, k1, phase) = tour_key(1u64, t_ns)
+    let s0 = if k0 < 1u64 { 1u64 } else { k0 }
+    let s1 = if k1 < 1u64 { 1u64 } else { k1 }
+    let f = search_frame(s0)
+    let nxt = search_frame(s1)
+    let total_w = 8.0 * 38.0 + 7.0 * 8.0
+    let x0 = MAZE_CX - total_w * 0.5
+    let ptr_h = 3.0 * 13.5 + 2.0 * 2.0
+    let block_h = 38.0 + 8.0 + ptr_h
+    let top = VIZ_VISUAL_CY - block_h * 0.5
+    let absent = f.outcome is .Absent
+    for i in 0..8u64 {
+        let ii = i.to_i64()
+        let mid = !absent && f.mid >= 0 && ii == f.mid
+        let in_range = !absent && ii >= f.lo && ii <= f.hi
+        let fill: ui.Color = if mid && f.found {
+            p.olive
+        } else if mid {
+            p.brick
+        } else if in_range {
+            p.tile
+        } else {
+            p.surface
+        }
+        let ink: ui.Color = if mid {
+            p.on_brick
+        } else if in_range {
+            p.ink
+        } else {
+            p.muted
+        }
+        let value = SEARCH_ARRAY[i]
+        atile(mut v, mut stage, "bt-${i}", x0 + i.to_f32() * 46.0, top, 38.0, fill, "${value}", ink)
+    }
+    let y_base = top + 38.0 + 8.0
+    let lo_pos = f.lo.to_f32() + (nxt.lo.to_f32() - f.lo.to_f32()) * phase
+    let hi_pos = f.hi.to_f32() + (nxt.hi.to_f32() - f.hi.to_f32()) * phase
+    pointer_text(mut v, mut stage, "bp-lo", "lo", lo_pos, x0, y_base, 0u64, p.muted)
+    pointer_text(mut v, mut stage, "bp-hi", "hi", hi_pos, x0, y_base, 2u64, p.muted)
+    let mid_pos = f.mid.to_f32() + (nxt.mid.to_f32() - f.mid.to_f32()) * phase
+    pointer_text(mut v, mut stage, "bp-mid", "mid", mid_pos, x0, y_base, 1u64, p.muted)
+}
+
+priv fn draw_quick_viz(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, p: Palette, t_ns: u64) {
+    let (s0, s1, phase) = tour_key(2u64, t_ns)
+    let f = quick_frame(s0)
+    let nxt = quick_frame(s1)
+    let total_w = 8.0 * 34.0 + 7.0 * 12.0
+    let x0 = MAZE_CX - total_w * 0.5
+    let base_y = VIZ_VISUAL_CY - 113.0 + 180.0
+    for i in 0..8u64 {
+        let v_from = f.values[i].to_f32()
+        let v_to = nxt.values[i].to_f32()
+        let v_now = v_from + (v_to - v_from) * phase
+        let sorted = (f.sorted_mask & (1u64 << i)) != 0u64
+        let in_range = !f.done && i >= f.lo && i <= f.hi
+        let is_scan = !f.done && f.scan >= 0 && i.to_i64() == f.scan
+        let is_pivot = !f.done && in_range && ((!f.placed && i == f.pivot_idx) || (f.placed && i == f.store))
+        let fill: ui.Color = if sorted {
+            p.olive
+        } else if is_scan && f.swapped {
+            p.brick_deep
+        } else if is_scan {
+            p.brick
+        } else if is_pivot {
+            p.ochre
+        } else if in_range {
+            p.tile
+        } else {
+            p.wall
+        }
+        let bh = v_now / 9.0 * 180.0
+        let bx = x0 + i.to_f32() * 46.0
+        apanel(mut v, "qb-${i}", bx, base_y - bh, 34.0, bh, 4.0, fill)
+    }
+}
+
+priv fn draw_bfs_viz(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, p: Palette, t_ns: u64) {
+    let (s0, _s1, _phase) = tour_key(3u64, t_ns)
+    let f = bfs_frame(s0)
+    let w = 11.0 * 30.0 + 10.0 * 3.0
+    let h = 7.0 * 30.0 + 6.0 * 3.0
+    let x0 = MAZE_CX - w * 0.5
+    let top = VIZ_VISUAL_CY - (h + 12.0 + 13.5) * 0.5
+    for r in 0..7u64 {
+        for c in 0..11u64 {
+            let idx = r * BFS_COLS + c
+            let st = f.cells[idx]
+            let fill: ui.Color = if st == BFS_WALL {
+                p.wall
+            } else if st == BFS_VISITED {
+                p.brick_soft
+            } else if st == BFS_FRONTIER {
+                p.ochre
+            } else if st == BFS_CURRENT {
+                p.brick
+            } else if st == BFS_PATH {
+                p.brick_deep
+            } else {
+                p.tile
+            }
+            apanel(mut v, "bf-${r}-${c}", x0 + c.to_f32() * 33.0, top + r.to_f32() * 33.0, 30.0, 30.0, 6.0, fill)
+        }
+    }
+    let labels: [str; 4] = ["current", "frontier", "visited", "path"]
+    let colors: [ui.Color; 4] = [p.brick, p.ochre, p.brick_soft, p.brick_deep]
+    legend_row(mut v, mut stage, p, labels, colors, MAZE_CX, top + h + 12.0)
+}
+
+priv fn draw_dijk_viz(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, p: Palette, step: u64) {
+    let f = dijk_frame(step)
+    let w = 8.0 * 42.0 + 7.0 * 4.0
+    let h = 6.0 * 42.0 + 5.0 * 4.0
+    let x0 = MAZE_CX - w * 0.5
+    let top = VIZ_VISUAL_CY - (h + 14.0 + 13.5) * 0.5
+    for r in 0..6u64 {
+        for c in 0..8u64 {
+            let idx = r * DIJK_COLS + c
+            let st = f.cells[idx]
+            let fill: ui.Color = if st == DIJK_WALL {
+                p.wall
+            } else if st == DIJK_FRONTIER {
+                p.ochre
+            } else if st == DIJK_SETTLED {
+                p.brick_soft
+            } else if st == DIJK_CURRENT {
+                p.brick
+            } else if st == DIJK_PATH {
+                p.brick_deep
+            } else {
+                p.tile
+            }
+            let ink: ui.Color = if st == DIJK_WALL {
+                p.muted
+            } else if st == DIJK_CURRENT || st == DIJK_PATH {
+                p.on_brick
+            } else {
+                p.ink
+            }
+            let label: str = if idx == DIJK_START {
+                "S"
+            } else if idx == DIJK_TARGET {
+                "T"
+            } else if DIJK_WEIGHTS[idx] == 0u8 {
+                ""
+            } else {
+                "${DIJK_WEIGHTS[idx]}"
+            }
+            atile(mut v, mut stage, "dj-${r}-${c}", x0 + c.to_f32() * 46.0, top + r.to_f32() * 46.0, 42.0, fill, label, ink)
+        }
+    }
+    let labels: [str; 4] = ["current", "frontier", "settled", "path"]
+    let colors: [ui.Color; 4] = [p.brick, p.ochre, p.brick_soft, p.brick_deep]
+    legend_row(mut v, mut stage, p, labels, colors, MAZE_CX, top + h + 14.0)
+}
+
+priv fn draw_viz_panel(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, p: Palette, algo: u64, step: u64, t_ns: u64, paused: bool) {
     apanel_border(mut v, "viz-panel", VIZ_X, SPLIT_TOP, COL_W, 551.0, 8.0, p.surface, p.line, 1.0)
     if algo == 0u64 {
-        draw_bubble_viz(mut v, mut stage, p, step)
+        draw_bubble_viz(mut v, mut stage, p, t_ns)
+    } else if algo == 1u64 {
+        draw_binary_viz(mut v, mut stage, p, t_ns)
+    } else if algo == 2u64 {
+        draw_quick_viz(mut v, mut stage, p, t_ns)
+    } else if algo == 3u64 {
+        draw_bfs_viz(mut v, mut stage, p, t_ns)
+    } else {
+        draw_dijk_viz(mut v, mut stage, p, step)
     }
-    // Caption (reserved two-line slot).
-    let cap = algo_caption(algo, step)
+    // Caption (reserved two-line slot): one fixed explanatory caption per page.
+    let cap = algo_caption(algo, 0u64)
     let lines = wrap_words(cap, fs(VIZ_INNER_W), fs(13.0), ui.FACE_MEDIUM)
     for i in 0..lines.len() {
         if i >= 2u64 { break }
@@ -359,10 +581,15 @@ priv fn draw_viz_panel(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodsho
     }
     // Controls row.
     let cy_app = VIZ_CONTROLS_Y + 14.0
-    // Play/pause button (pause bars while playing).
     let px = VIZ_INNER_L + 8.0
-    apanel(mut v, "play-1", px, cy_app - 5.0, 3.5, 10.0, 1.2, p.ink)
-    apanel(mut v, "play-2", px + 6.0, cy_app - 5.0, 3.5, 10.0, 1.2, p.ink)
+    if paused {
+        bloodshot.draw_text(mut v, mut stage, "play-glyph", "▶", bloodshot.TextSpec {
+            x: fx(px) + 1.0, y: fy(cy_app - 8.0), size_pt: fs(14.0), face: ui.FACE_REGULAR, ink: p.ink
+        })
+    } else {
+        apanel(mut v, "play-1", px, cy_app - 5.0, 3.5, 10.0, 1.2, p.ink)
+        apanel(mut v, "play-2", px + 6.0, cy_app - 5.0, 3.5, 10.0, 1.2, p.ink)
+    }
     // Speed label.
     let speed_label_x = VIZ_INNER_L + 32.0
     atext(mut v, mut stage, "speed-label", "Speed", speed_label_x, VIZ_CONTROLS_Y + 7.0, 12.0, ui.FACE_REGULAR, p.muted)
@@ -390,11 +617,78 @@ priv fn draw_viz_panel(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodsho
     })
 }
 
-priv fn draw_page(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, p: Palette, algo: u64, step: u64, scroll: u64, visible_chars: u64) {
+priv fn draw_page(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, p: Palette, algo: u64, step: u64, t_ns: u64, scroll: u64, visible_chars: u64, paused: bool) {
     atext(mut v, mut stage, "title", algo_title(algo), PAGE_LEFT, 78.0, 22.0, ui.FACE_SEMIBOLD, p.ink)
     atext(mut v, mut stage, "summary", algo_summary(algo), PAGE_LEFT, 117.0, 13.0, ui.FACE_REGULAR, p.muted)
     draw_code_panel(mut v, mut stage, p, algo, scroll, visible_chars)
-    draw_viz_panel(mut v, mut stage, p, algo, step)
+    draw_viz_panel(mut v, mut stage, p, algo, step, t_ns, paused)
+}
+
+// -------------------------------------------------------------------- Cursor
+
+priv fn algo_at(t_ns: u64) -> u64 {
+    if t_ns < T_BINARY_NS { 0u64 }
+    else if t_ns < T_QUICK_NS { 1u64 }
+    else if t_ns < T_BFS_NS { 2u64 }
+    else if t_ns < T_DIJKSTRA_NS { 3u64 }
+    else { 4u64 }
+}
+
+priv fn item_center(i: u64) -> (f32, f32) {
+    (fx(130.0), fy(DRAWER_NAV_Y + i.to_f32() * ITEM_STEP + 16.0))
+}
+
+priv fn slide_pos(a: (f32, f32), b: (f32, f32), t_ns: u64, start_ns: u64, dur_ns: u64) -> (f32, f32) {
+    let u = bloodshot.ease_at(bloodshot.Ease.whip(), bloodshot.ramp(t_ns, start_ns, dur_ns))
+    (a.0 + (b.0 - a.0) * u, a.1 + (b.1 - a.1) * u)
+}
+
+priv fn cursor_pos(t_ns: u64) -> (f32, f32) {
+    let p0 = item_center(0u64)
+    let p1 = item_center(1u64)
+    let p2 = item_center(2u64)
+    let p3 = item_center(3u64)
+    let p4 = item_center(4u64)
+    if t_ns < 2_200_000_000u64 { return p0 }
+    if t_ns < 2_500_000_000u64 { return slide_pos(p0, p1, t_ns, 2_200_000_000u64, 300_000_000u64) }
+    if t_ns < 4_700_000_000u64 { return p1 }
+    if t_ns < 5_000_000_000u64 { return slide_pos(p1, p2, t_ns, 4_700_000_000u64, 300_000_000u64) }
+    if t_ns < 7_200_000_000u64 { return p2 }
+    if t_ns < 7_500_000_000u64 { return slide_pos(p2, p3, t_ns, 7_200_000_000u64, 300_000_000u64) }
+    if t_ns < 9_700_000_000u64 { return p3 }
+    if t_ns < 10_000_000_000u64 { return slide_pos(p3, p4, t_ns, 9_700_000_000u64, 300_000_000u64) }
+    p4
+}
+
+priv fn arrow_pts(x: f32, y: f32, k: f32) -> [ui.canvas.Pt; 7] {
+    [
+        ui.canvas.Pt.new(x, y)
+        ui.canvas.Pt.new(x, y + 16.0 * k)
+        ui.canvas.Pt.new(x + 4.4 * k, y + 12.4 * k)
+        ui.canvas.Pt.new(x + 7.6 * k, y + 19.0 * k)
+        ui.canvas.Pt.new(x + 10.2 * k, y + 17.8 * k)
+        ui.canvas.Pt.new(x + 7.0 * k, y + 11.4 * k)
+        ui.canvas.Pt.new(x + 12.4 * k, y + 11.6 * k)
+    ]
+}
+
+priv fn draw_cursor(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, p: Palette, t_ns: u64) {
+    let clicks: [u64; 4] = [T_BINARY_NS, T_QUICK_NS, T_BFS_NS, T_DIJKSTRA_NS]
+    for i in 0..4u64 {
+        let c = clicks[i]
+        if t_ns >= c && t_ns < c + 200_000_000u64 {
+            let pos = cursor_pos(c)
+            let pu = (t_ns - c).to_f32() / 200_000_000.0
+            let size = 10.0 + 22.0 * pu
+            let alpha = 1.0 - pu
+            let _ = bloodshot.draw_panel(mut v, "click-${i}", ui.Rect.new(pos.0 - size * 0.5, pos.1 - size * 0.5, size, size), bloodshot.PanelSpec {
+                radius: size * 0.5, fill: ui.Color.clear(), border: p.accent.with_alpha(alpha), border_w: 1.6
+            })
+        }
+    }
+    let pos = cursor_pos(t_ns)
+    stage.fill_polygon(arrow_pts(pos.0, pos.1, 1.22), p.on_brick, 1.0)
+    stage.fill_polygon(arrow_pts(pos.0, pos.1, 1.0), p.ink, 1.0)
 }
 
 pub fn draw_frame(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t_ns: u64) {
@@ -403,13 +697,15 @@ pub fn draw_frame(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Sta
     v.stack("root", ui.Box { style: root_st, w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
         let xf = app_layer_transform(t_ns)
         stage.layer_begin(v, xf)
-        // Window card.
         let _ = bloodshot.draw_panel(mut v, "window", ui.Rect.new(80.0, 10.0, 800.0, 520.0), bloodshot.PanelSpec {
             radius: 14.0, fill: p.bg, border: p.line, border_w: 1.2, shadow_alpha: 0.16
         })
-        // App content clipped visually by its own panels; all inside the window.
-        draw_drawer(mut v, mut stage, p, 0u64)
-        draw_page(mut v, mut stage, p, 0u64, 0u64, 0u64, u64.MAX)
+        let algo = algo_at(t_ns)
+        let step = if algo < 4u64 { tour_step(algo, t_ns) } else { 0u64 }
+        let paused = algo == 4u64 && t_ns < T_PLAY_NS
+        draw_drawer(mut v, mut stage, p, algo)
+        draw_page(mut v, mut stage, p, algo, step, t_ns, 0u64, u64.MAX, paused)
+        draw_cursor(mut v, mut stage, p, t_ns)
         stage.layer_end(v)
     }
 }

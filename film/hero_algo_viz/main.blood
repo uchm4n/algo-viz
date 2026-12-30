@@ -24,6 +24,8 @@ priv fn build_scene() -> bloodshot.Scene<FilmRig> fails { bloodshot.Error } {
         rig: FilmRig {}
         spec: bloodshot.CanvasSpec.hd1080p60()
         tl: seq.compile_timeline()?
+        auto_glide: true
+        cuts: [T_BINARY_NS, T_QUICK_NS, T_BFS_NS, T_DIJKSTRA_NS, T_PLAY_NS]
         audio: []
     }
 }
