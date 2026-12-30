@@ -320,7 +320,7 @@ priv fn draw_code_panel(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodsh
     let tx = PAGE_LEFT
     for i in 0..3u64 {
         let label = labels[i]
-        let tw = bloodshot.text_w(label, fs(12.0), ui.FACE_MEDIUM)
+        let tw = bloodshot.text_w(label, fs(12.0), ui.FACE_MEDIUM) / SCALE
         let pw = tw + 20.0
         let active = i == 0u64
         let fill = if active { p.accent } else { hex_color(UI_SURFACE) }

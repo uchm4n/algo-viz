@@ -31,13 +31,17 @@ impl bloodshot.Painter for FilmRig {
     }
 }
 
-priv fn build_scene() -> bloodshot.Scene<FilmRig> needs { bloodshot.TextHost } fails { bloodshot.Error } {
+priv fn build_scene(path: Option<str>) -> bloodshot.Scene<FilmRig> needs { std.sys.Fs, bloodshot.TextHost } fails { bloodshot.Error } {
     let seq = bloodshot.Seq.new()
     let _ = seq.beat("Start")
     seq.seek(bloodshot.ms(30000))
     let _ = seq.beat("End")
     let g = bloodshot.Geometry3D {}
     let maze = build_maze(mut g)?
+    let clips: Vec<bloodshot.AudioClip> = match path {
+        .Some(wav) => [soundtrack(wav)?]
+        .None => []
+    }
     bloodshot.Scene<FilmRig> {
         title: "Algo-viz"
         duration_ns: bloodshot.ms(30000)
@@ -47,12 +51,12 @@ priv fn build_scene() -> bloodshot.Scene<FilmRig> needs { bloodshot.TextHost } f
         tl: seq.compile_timeline()?
         auto_glide: true
         cuts: [T_BINARY_NS, T_QUICK_NS, T_BFS_NS, T_DIJKSTRA_NS, T_PLAY_NS, T_OVERLAY_NS, T_END_NS]
-        audio: []
+        audio: clips
     }
 }
 
-pub fn hero_algo_viz_scene() -> bloodshot.Scene<FilmRig> needs { bloodshot.TextHost } fails { bloodshot.Error } {
-    build_scene()
+pub fn hero_algo_viz_scene() -> bloodshot.Scene<FilmRig> needs { std.sys.Fs, bloodshot.TextHost } fails { bloodshot.Error } {
+    build_scene(.Some("target/hero_algo_viz.wav"))
 }
 
 /// Run Hero Algo Viz with explicit film CLI arguments.
@@ -64,7 +68,14 @@ pub fn run(args: Vec<str>) -> u8 needs {
     try {
         params.apply_cli_overrides()?
         let .Some(opts) = params.finish()? else { return 0u8 }
-        bloodshot.run_scene_cli(build_scene()?, opts)
+        if !opts.uses_audio() {
+            return bloodshot.run_scene_cli(build_scene(.None)?, opts)
+        }
+        let tmp_dir = std.sys.temp_dir()
+        let (pid, nonce) = std.sys.Fs.temp_seed("hero-algo-viz")
+        let wav = std.path.join_in(std.path.host_flavor(), tmp_dir, "bloodshot-hero-algo-viz-${pid}-${nonce}.wav")
+        defer { std.sys.Fs.remove(wav) ?? () }
+        bloodshot.run_scene_cli(build_scene(.Some(wav.clone()))?, opts)
     } catch {
         e => { std.sys.Stdio.eprintln("Hero Algo Viz: ${e.detail}"); 1u8 }
     }
