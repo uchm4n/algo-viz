@@ -124,10 +124,76 @@ priv fn solve_camera(t_s: f32) -> bloodshot.Camera3D {
     bloodshot.Camera3D.photograph(eye, target, focus, 0.024, 0.050, 5.6)
 }
 
+priv fn match_camera(zoom: f32) -> bloodshot.Camera3D {
+    let base = app_maze_rect(T_PLAY_NS)
+    let cw = base.w * zoom
+    let ch = base.h * zoom
+    let rect = ui.Rect.new(base.x + base.w * 0.5 - cw * 0.5, base.y + base.h * 0.5 - ch * 0.5, cw, ch)
+    let h = 20.0
+    let k = (rect.h * 0.5) / 1.53
+    let tan_y = 270.0 / (h * k)
+    let focal = 0.012 / tan_y
+    let cx = rect.x + rect.w * 0.5
+    let cy = rect.y + rect.h * 0.5
+    let tx = -(cx - 480.0) / k
+    let tz = -(cy - 270.0) / k
+    let eye = bloodshot.v3(tx, h, tz)
+    let target = bloodshot.v3(tx, 0.0, tz)
+    bloodshot.Camera3D.photograph(eye, target, h, 0.024, focal, 0.0).with_up(bloodshot.v3(0.0, 0.0, -1.0))
+}
+
+priv fn lerp_cam(a: bloodshot.Camera3D, b: bloodshot.Camera3D, u: f32) -> bloodshot.Camera3D {
+    bloodshot.Camera3D {
+        eye: bloodshot.V3.lerp(a.eye, b.eye, u)
+        target: bloodshot.V3.lerp(a.target, b.target, u)
+        fov_y_deg: a.fov_y_deg + (b.fov_y_deg - a.fov_y_deg) * u
+        focus_distance: a.focus_distance + (b.focus_distance - a.focus_distance) * u
+        lens_radius: a.lens_radius + (b.lens_radius - a.lens_radius) * u
+        roll_deg: a.roll_deg + (b.roll_deg - a.roll_deg) * u
+    }
+}
+
+priv fn exit_camera(u: f32) -> bloodshot.Camera3D {
+    let start = solve_camera(25.5)
+    let end_eye = bloodshot.v3(0.0, 9.5, 2.2)
+    let end_target = bloodshot.v3(0.0, 0.05, 0.0)
+    let end_fwd = end_target.sub(end_eye).unit()
+    let end_focus = end_target.sub(end_eye).dot(end_fwd)
+    let e = bloodshot.ease_at(bloodshot.Ease.Bezier { x1: 0.45, y1: 0.0, x2: 0.25, y2: 1.0 }, u)
+    bloodshot.Camera3D {
+        eye: bloodshot.V3.lerp(start.eye, end_eye, e)
+        target: bloodshot.V3.lerp(start.target, end_target, e)
+        fov_y_deg: start.fov_y_deg
+        focus_distance: start.focus_distance + (end_focus - start.focus_distance) * e
+        lens_radius: start.lens_radius
+        roll_deg: 0.0
+    }
+}
+
+priv fn maze_camera(t_ns: u64) -> bloodshot.Camera3D {
+    let t_s = t_ns.to_f32() / 1_000_000_000.0
+    if t_ns < T_SOLVE_NS {
+        let d = bloodshot.ease_at(bloodshot.Ease.Bezier { x1: 0.35, y1: 0.0, x2: 0.15, y2: 1.0 }, bloodshot.ramp(t_ns, T_OVERLAY_NS, T_SOLVE_NS - T_OVERLAY_NS))
+        lerp_cam(match_camera(1.05), solve_camera(15.0), d)
+    } else if t_ns < T_EXIT_NS {
+        solve_camera(t_s)
+    } else if t_ns < T_END_NS {
+        exit_camera(bloodshot.ramp(t_ns, T_EXIT_NS, T_END_NS - T_EXIT_NS))
+    } else {
+        solve_camera(25.5)
+    }
+}
+
+priv fn rise_scale(t_ns: u64) -> f32 {
+    if t_ns >= T_SOLVE_NS { return 1.0 }
+    let e = bloodshot.ease_at(bloodshot.Ease.snap(), bloodshot.ramp(t_ns, 13_150_000_000u64, 1_250_000_000u64))
+    0.15 + 0.85 * e
+}
+
 pub fn draw_maze(rig: MazeRig, t_ns: u64, mut stage: bloodshot.Stage) {
     let t_s = t_ns.to_f32() / 1_000_000_000.0
-    let open = solve_camera(t_s)
-    let close = solve_camera(t_s + stage.shutter_s)
+    let open = maze_camera(t_ns)
+    let close = open
     stage.scene3d.begin_shutter(open, close, bloodshot.Trace3D {
         spp: 24u32, bounces: 4u32, sample_key: .Some(191u64)
         denoise_passes: 3u32, coverage_filter: 0.62
@@ -143,6 +209,8 @@ pub fn draw_maze(rig: MazeRig, t_ns: u64, mut stage: bloodshot.Stage) {
     }
     stage.scene3d.instance(rig.ground_mesh, bloodshot.Transform3D {}, ground_mat)
     let changes = dijk_changes()
+    let rise = rise_scale(t_ns)
+    let eval_t = if t_ns < T_SOLVE_NS { T_SOLVE_NS } else { t_ns }
     let pulse = 0.5 + 0.5 * std.f32.sin(2.0 * std.f32.PI * t_s / 0.8)
     for idx in 0..DIJK_N {
         let r = idx / DIJK_COLS
@@ -150,27 +218,27 @@ pub fn draw_maze(rig: MazeRig, t_ns: u64, mut stage: bloodshot.Stage) {
         let (x, z) = cell_pos(idx)
         let is_wall = DIJK_GRID[r].byte(c) == 35u8
         if is_wall {
-            let xf = bloodshot.Transform3D.at(bloodshot.v3(x, WALL_H * 0.5, z))
+            let xf = bloodshot.Transform3D.at(bloodshot.v3(x, WALL_H * 0.5 * rise, z)).scaled(1.0, rise, 1.0)
             stage.scene3d.instance(rig.wall_mesh, xf, bloodshot.Material3D {
                 albedo: hex_linear(0xD9CEC2u32), roughness: 0.82
             })
             continue
         }
-        let (cur, prev, since) = cell_state(changes, idx, t_ns)
-        let k = if prev == cur || since == 0u64 {
+        let (cur, prev, since) = cell_state(changes, idx, eval_t)
+        let k = if prev == cur || since <= T_SOLVE_NS {
             1.0
         } else {
-            bloodshot.ease_at(bloodshot.Ease.Smoothstep, bloodshot.ramp(t_ns, since, COLOR_FADE_NS))
+            bloodshot.ease_at(bloodshot.Ease.Smoothstep, bloodshot.ramp(eval_t, since, COLOR_FADE_NS))
         }
         let base = bloodshot.V3.lerp(state_linear(prev), state_linear(cur), k)
         let sc: f32 = 1.0
-        let hsc: f32 = 1.0
+        let hsc: f32 = rise
         if cur == DIJK_CURRENT {
             sc = 1.0 + 0.025 * pulse
-            hsc = 1.0 + 0.05 * pulse
+            hsc *= 1.0 + 0.05 * pulse
         }
-        if prev != DIJK_SETTLED && cur == DIJK_SETTLED {
-            let bu = bloodshot.ramp(t_ns, since, BOUNCE_NS)
+        if prev != DIJK_SETTLED && cur == DIJK_SETTLED && since > T_SOLVE_NS {
+            let bu = bloodshot.ramp(eval_t, since, BOUNCE_NS)
             let bounce = 1.0 + 0.06 * (1.0 - bu)
             sc *= bounce
             hsc *= bounce

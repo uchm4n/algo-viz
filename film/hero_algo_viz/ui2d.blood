@@ -158,7 +158,7 @@ const VIZ_CONTROLS_Y: f32 = 650.0
 const VIZ_CAPTION_Y: f32 = 602.0
 
 const MAZE_CX: f32 = 894.0
-const MAZE_CY: f32 = 377.5
+const MAZE_CY: f32 = 363.75
 const MAZE_TILE: f32 = 42.0
 const MAZE_GAP: f32 = 4.0
 
@@ -793,7 +793,9 @@ pub fn draw_frame(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Sta
     let p = palette()
     let root_st = v.style(ui.Style { bg: .Some(p.bg) })
     v.stack("root", ui.Box { style: root_st, w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
+        stage.layer_begin(v, bloodshot.gpu.LayerTransform {})
         draw_explanation(mut v, mut stage, p, t_ns)
+        stage.layer_end(v)
         let xf = app_layer_transform(t_ns)
         stage.layer_begin(v, xf)
         let _ = bloodshot.draw_panel(mut v, "window", ui.Rect.new(80.0, 10.0, 800.0, 520.0), bloodshot.PanelSpec {
@@ -806,12 +808,67 @@ pub fn draw_frame(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Sta
         draw_page(mut v, mut stage, p, algo, step, t_ns, paused)
         draw_cursor(mut v, mut stage, p, t_ns)
         stage.layer_end(v)
-        // Cursor rides in its own layer above the app so it clears white bordered panels.
         let base = cursor_pos(t_ns)
         let sp = apply_xf(xf, base.0, base.1)
         stage.layer_begin(v, bloodshot.gpu.LayerTransform {})
         stage.fill_polygon(arrow_pts(sp.0, sp.1, 1.22 * xf.sx), p.on_brick, 1.0)
         stage.fill_polygon(arrow_pts(sp.0, sp.1, xf.sx), p.ink, 1.0)
         stage.layer_end(v)
+    }
+}
+
+/// 2D app layer pushing in on the maze before the match cut (13.0–13.4 s).
+pub fn draw_overlay(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t_ns: u64) {
+    let p = palette()
+    let p01 = bloodshot.ramp(t_ns, T_PLAY_NS, T_OVERLAY_NS - T_PLAY_NS)
+    let z = 1.0 + 0.05 * p01
+    let root_st = v.style(ui.Style { bg: .Some(p.bg) })
+    v.stack("root", ui.Box { style: root_st, w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
+        let rect = app_maze_rect(T_PLAY_NS)
+        let px = rect.x + rect.w * 0.5
+        let py = rect.y + rect.h * 0.5
+        let card_xf = bloodshot.gpu.LayerTransform {
+            anchor_x: px, anchor_y: py, sx: z, sy: z
+        }
+        stage.layer_begin(v, card_xf)
+        draw_explanation(mut v, mut stage, p, t_ns)
+        stage.layer_end(v)
+        let base = app_layer_transform(t_ns)
+        let s_tot = base.sx * z
+        let tx = px - 480.0 - (fx(MAZE_CX) - 480.0) * s_tot
+        let ty = py - 270.0 - (fy(MAZE_CY) - 270.0) * s_tot
+        let oxf = bloodshot.gpu.LayerTransform {
+            anchor_x: 480.0, anchor_y: 270.0, sx: s_tot, sy: s_tot, tx, ty
+        }
+        stage.layer_begin(v, oxf)
+        let _ = bloodshot.draw_panel(mut v, "window", ui.Rect.new(80.0, 10.0, 800.0, 520.0), bloodshot.PanelSpec {
+            radius: 14.0, fill: p.bg, border: p.line, border_w: 1.2, shadow_alpha: 0.16
+        })
+        draw_drawer(mut v, mut stage, p, 4u64)
+        draw_page(mut v, mut stage, p, 4u64, 0u64, t_ns, false)
+        draw_cursor(mut v, mut stage, p, t_ns)
+        stage.layer_end(v)
+    }
+}
+
+/// Cream wash over the 3D plate before the end card (27.6–28.0 s).
+pub fn draw_fade(mut v: ui.View<bloodshot.PreviewMsg>, t_ns: u64) {
+    let p = palette()
+    let u = bloodshot.ramp(t_ns, T_FADE_NS, T_END_NS - T_FADE_NS)
+    if u <= 0.0 { return }
+    let root_st = v.style(ui.Style {})
+    v.stack("root", ui.Box { style: root_st, w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
+        let _ = bloodshot.draw_panel(mut v, "fade", ui.Rect.new(0.0, 0.0, 960.0, 540.0), bloodshot.PanelSpec { fill: p.bg.with_alpha(u) })
+    }
+}
+
+/// End card backdrop (28.0–30.0 s). Task 8 adds the wordmark and chips.
+pub fn draw_end(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t_ns: u64) {
+    let p = palette()
+    let _ = stage
+    let _ = t_ns
+    let root_st = v.style(ui.Style { bg: .Some(p.bg) })
+    v.stack("root", ui.Box { style: root_st, w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
+        let _ = bloodshot.draw_panel(mut v, "end-bg", ui.Rect.new(0.0, 0.0, 960.0, 540.0), bloodshot.PanelSpec { fill: p.bg })
     }
 }

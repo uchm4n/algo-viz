@@ -11,14 +11,21 @@ pub struct FilmRig {
 impl bloodshot.Painter for FilmRig {
     fn draw(r: FilmRig, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
         let t_ns = sample.t_ns
-        if t_ns >= T_SOLVE_NS {
-            v.stack("root", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
+        if t_ns < T_PLAY_NS {
+            draw_frame(mut v, mut stage, t_ns)
+        } else if t_ns < T_OVERLAY_NS {
+            draw_overlay(mut v, mut stage, t_ns)
+        } else if t_ns < T_END_NS {
+            let root_st = v.style(ui.Style {})
+            v.stack("root", ui.Box { style: root_st, w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
                 draw_maze(r.maze, t_ns, mut stage)
                 stage.set_cinema_grade(bloodshot.gpu.CinemaGrade.studio_neutral())
-                let _ = v
+                if t_ns >= T_FADE_NS {
+                    draw_fade(mut v, t_ns)
+                }
             }
         } else {
-            draw_frame(mut v, mut stage, t_ns)
+            draw_end(mut v, mut stage, t_ns)
         }
     }
 }
@@ -38,7 +45,7 @@ priv fn build_scene() -> bloodshot.Scene<FilmRig> needs { bloodshot.TextHost } f
         spec: bloodshot.CanvasSpec.hd1080p60()
         tl: seq.compile_timeline()?
         auto_glide: true
-        cuts: [T_BINARY_NS, T_QUICK_NS, T_BFS_NS, T_DIJKSTRA_NS, T_PLAY_NS, T_SOLVE_NS]
+        cuts: [T_BINARY_NS, T_QUICK_NS, T_BFS_NS, T_DIJKSTRA_NS, T_PLAY_NS, T_OVERLAY_NS, T_END_NS]
         audio: []
     }
 }
