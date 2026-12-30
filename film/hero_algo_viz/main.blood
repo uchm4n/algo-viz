@@ -1,0 +1,58 @@
+/// Hero Algo Viz. A 30-second hero film for algo-viz in a light palette.
+namespace bloodshot.hero_algo_viz
+
+priv const BG: ui.Color = ui.Color.from_rgb(0xF7F3EEu32, 1.0)
+
+@derive(Copy)
+pub struct FilmRig {}
+
+impl bloodshot.Painter for FilmRig {
+    fn draw(_r: FilmRig, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
+        let root_st = v.style(ui.Style { bg: .Some(BG) })
+        v.stack("root", ui.Box { style: root_st, w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
+            let _ = bloodshot.draw_panel(mut v, "bg", ui.Rect.new(0.0, 0.0, 960.0, 540.0), bloodshot.PanelSpec { fill: BG })
+            let _ = sample.t_ns
+            let _ = stage.shutter_s
+        }
+    }
+}
+
+priv fn build_scene() -> bloodshot.Scene<FilmRig> fails { bloodshot.Error } {
+    let seq = bloodshot.Seq.new()
+    let _ = seq.beat("Start")
+    seq.seek(bloodshot.ms(30000))
+    let _ = seq.beat("End")
+    bloodshot.Scene<FilmRig> {
+        title: "Algo-viz"
+        duration_ns: bloodshot.ms(30000)
+        rig: FilmRig {}
+        spec: bloodshot.CanvasSpec.hd1080p60()
+        tl: seq.compile_timeline()?
+        audio: []
+    }
+}
+
+pub fn hero_algo_viz_scene() -> bloodshot.Scene<FilmRig> fails { bloodshot.Error } {
+    build_scene()
+}
+
+/// Run Hero Algo Viz with explicit film CLI arguments.
+pub fn run(args: Vec<str>) -> u8 needs {
+    std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, std.sys.Clock,
+    ui.WindowHost, bloodshot.Host, bloodshot.TextHost
+} {
+    let params = try { bloodshot.FilmParams.parse(args)? } catch { u => return cli.report(u) }
+    try {
+        params.apply_cli_overrides()?
+        let .Some(opts) = params.finish()? else { return 0u8 }
+        bloodshot.run_scene_cli(build_scene()?, opts)
+    } catch {
+        e => { std.sys.Stdio.eprintln("Hero Algo Viz: ${e.detail}"); 1u8 }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        run(std.os.args())
+    }
+}
