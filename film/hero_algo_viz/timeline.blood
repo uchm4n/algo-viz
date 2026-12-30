@@ -1,0 +1,106 @@
+namespace bloodshot.hero_algo_viz
+
+pub const T_BINARY_NS: u64 = 2_500_000_000
+pub const T_QUICK_NS: u64 = 5_000_000_000
+pub const T_BFS_NS: u64 = 7_500_000_000
+pub const T_DIJKSTRA_NS: u64 = 10_000_000_000
+pub const T_PLAY_NS: u64 = 13_000_000_000
+pub const T_SOLVE_NS: u64 = 15_000_000_000
+pub const T_FOUND_NS: u64 = 24_500_000_000
+pub const T_PATH_END_NS: u64 = 25_300_000_000
+pub const T_EXIT_NS: u64 = 25_500_000_000
+pub const T_END_NS: u64 = 28_000_000_000
+pub const T_DURATION_NS: u64 = 30_000_000_000
+
+pub fn beat_ns(n: u64) -> u64 {
+    n * 500_000_000u64
+}
+
+/// Animate window for the 2D tour of algos 0..3. Dijkstra is paused until the 3D dive.
+pub fn tour_window(algo: u64) -> (u64, u64) {
+    match algo {
+        0u64 => (300_000_000u64, 2_400_000_000u64)
+        1u64 => (2_600_000_000u64, 4_200_000_000u64)
+        2u64 => (5_100_000_000u64, 7_400_000_000u64)
+        3u64 => (7_600_000_000u64, 9_900_000_000u64)
+        _ => (T_PLAY_NS, T_PLAY_NS)
+    }
+}
+
+pub fn tour_step(algo: u64, t_ns: u64) -> u64 {
+    if algo >= 4u64 { return 0u64 }
+    let count = algo_steps(algo)
+    if count <= 1u64 { return 0u64 }
+    let (start, end) = tour_window(algo)
+    if t_ns <= start { return 0u64 }
+    if t_ns >= end { return count - 1u64 }
+    let span = end - start
+    let elapsed = t_ns - start
+    let k = (elapsed * (count - 1u64)) / span
+    if k > count - 1u64 { count - 1u64 } else { k }
+}
+
+/// Time in ns of Dijkstra frame k (0..=S-2). Frame S-1 (path) begins at T_FOUND_NS + 1.
+pub fn dijk_step_ns(k: u64) -> u64 {
+    let s = dijk_steps()
+    if s <= 2u64 { return T_SOLVE_NS }
+    let last = s - 2u64
+    if k == 0u64 { return T_SOLVE_NS }
+    if k >= last { return T_FOUND_NS }
+    T_SOLVE_NS + ((T_FOUND_NS - T_SOLVE_NS) * k) / last
+}
+
+pub fn dijk_step_at(t_ns: u64) -> u64 {
+    let s = dijk_steps()
+    if s <= 1u64 { return 0u64 }
+    if t_ns <= T_SOLVE_NS { return 0u64 }
+    if t_ns > T_FOUND_NS { return s - 1u64 }
+    if t_ns == T_FOUND_NS { return s - 2u64 }
+    let last = s - 2u64
+    let k = ((t_ns - T_SOLVE_NS) * last) / (T_FOUND_NS - T_SOLVE_NS)
+    if k > last { last } else { k }
+}
+
+pub fn dijk_path_ns(index: u64, path_len: u64) -> u64 {
+    if path_len <= 1u64 { return T_FOUND_NS }
+    let last = path_len - 1u64
+    let i = if index > last { last } else { index }
+    T_FOUND_NS + ((T_PATH_END_NS - T_FOUND_NS) * i) / last
+}
+
+pub struct CellChange {
+    pub cell: u64
+    pub at_ns: u64
+    pub state: u8
+}
+
+/// Ordered cell state events: initial frame at T_SOLVE_NS, each frame change at its
+/// step time, then the path cells brick-deep over T_FOUND_NS..T_PATH_END_NS.
+pub fn dijk_changes() -> Vec<CellChange> {
+    let out: Vec<CellChange> = []
+    let s = dijk_steps()
+    let prev = dijk_frame(0u64).cells
+    for i in 0..DIJK_N {
+        out.push(CellChange { cell: i, at_ns: T_SOLVE_NS, state: prev[i] })
+    }
+    if s > 2u64 {
+        let k = 1u64
+        while k <= s - 2u64 {
+            let cur = dijk_frame(k).cells
+            let at = dijk_step_ns(k)
+            for i in 0..DIJK_N {
+                if cur[i] != prev[i] {
+                    out.push(CellChange { cell: i, at_ns: at, state: cur[i] })
+                    prev[i] = cur[i]
+                }
+            }
+            k += 1u64
+        }
+    }
+    let path = dijk_path()
+    let plen = path.len()
+    for i in 0..plen {
+        out.push(CellChange { cell: path[i], at_ns: dijk_path_ns(i, plen), state: DIJK_PATH })
+    }
+    out
+}
