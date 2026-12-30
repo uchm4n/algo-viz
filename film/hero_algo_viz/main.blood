@@ -8,12 +8,8 @@ pub struct FilmRig {}
 
 impl bloodshot.Painter for FilmRig {
     fn draw(_r: FilmRig, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
-        let root_st = v.style(ui.Style { bg: .Some(BG) })
-        v.stack("root", ui.Box { style: root_st, w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
-            let _ = bloodshot.draw_panel(mut v, "bg", ui.Rect.new(0.0, 0.0, 960.0, 540.0), bloodshot.PanelSpec { fill: BG })
-            let _ = sample.t_ns
-            let _ = stage.shutter_s
-        }
+        let _ = stage.shutter_s
+        draw_frame(mut v, mut stage, sample.t_ns)
     }
 }
 

@@ -99,3 +99,29 @@ test "dijkstra changes are ordered and reveal the path" {
     }
     assert path_ev == path.len()
 }
+
+test "blood tokenizer covers every character" {
+    for a in 0..5u64 {
+        let code = algo_code(a)
+        let toks = tokenize_blood(code)
+        assert toks.len() > 0u64
+        let pos = 0u64
+        let keyword = false
+        for i in 0..toks.len() {
+            let t = toks[i]
+            assert t.text.len() > 0u64
+            assert code[pos..pos + t.text.len()] == t.text
+            pos += t.text.len()
+            if t.ink is .Keyword { keyword = true }
+        }
+        assert pos == code.len()
+        assert keyword
+    }
+}
+
+test "app maze rect sits inside the frame" {
+    let r = app_maze_rect(0u64)
+    assert r.x >= 0.0 && r.y >= 0.0
+    assert r.x + r.w <= 960.0 && r.y + r.h <= 540.0
+    assert r.w > 150.0 && r.h > 110.0
+}
