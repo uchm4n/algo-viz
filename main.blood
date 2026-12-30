@@ -16,7 +16,7 @@ pub enum Msg {
 
 @derive(Copy)
 pub struct State {
-    open: bool = false
+    open: bool = true
     settings: bool = false
     algo: u64 = 0
     lang: algo_viz.algos.Lang = .Blood
@@ -151,7 +151,7 @@ test "state defaults and transitions" {
     assert s.lang is .Blood
     assert s.algo == 0u64
     assert s.speed == 1.0
-    assert !s.open && !s.settings
+    assert s.open && !s.settings
     assert s.step == 0u64
     assert s.playing && !s.looping
     apply(mut s, Msg.Open)

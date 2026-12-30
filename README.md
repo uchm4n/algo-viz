@@ -12,7 +12,7 @@ What it visualizes:
 - **BFS** — a wave expands through a maze grid and highlights the shortest path.
 - **Dijkstra** — weighted maze cells settle cheapest-first to reveal the lowest-cost path.
 
-The drawer menu pushes the page aside, switches algorithms, and opens Settings.
+The drawer menu opens on launch, pushes the page aside, switches algorithms, and opens Settings.
 
 ## Run
 
