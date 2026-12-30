@@ -1,0 +1,211 @@
+namespace bloodshot.hero_algo_viz
+
+priv const PITCH: f32 = 0.52
+priv const TILE_SIZE: f32 = 0.46
+priv const TILE_H: f32 = 0.08
+priv const WALL_H: f32 = 0.42
+priv const LABEL_SIZE: f32 = 0.30
+priv const COLOR_FADE_NS: u64 = 180_000_000
+priv const BOUNCE_NS: u64 = 150_000_000
+
+@derive(Copy)
+pub struct MazeRig {
+    pub tile_mesh: bloodshot.MeshId
+    pub wall_mesh: bloodshot.MeshId
+    pub ground_mesh: bloodshot.MeshId
+    pub label_mesh: bloodshot.MeshId
+    pub light_card: bloodshot.MeshId
+    pub label_alb: [bloodshot.Map3D; 20]
+    pub label_cov: [bloodshot.Map3D; 20]
+    pub emissive_map: bloodshot.Map3D
+}
+
+priv fn linear_rgba(c: bloodshot.V3) -> bloodshot.Rgba2D {
+    bloodshot.Rgba2D { r: c.x, g: c.y, b: c.z, a: 1.0 }
+}
+
+pub fn build_maze(mut g: bloodshot.Geometry3D) -> MazeRig needs { bloodshot.TextHost } fails { bloodshot.Error } {
+    let tile_mesh = g.add(bloodshot.Mesh3D.slab_segs(bloodshot.v3(TILE_SIZE, TILE_H, TILE_SIZE), 0.02, 2u64))
+    let wall_mesh = g.add(bloodshot.Mesh3D.slab_segs(bloodshot.v3(TILE_SIZE, WALL_H, TILE_SIZE), 0.025, 2u64))
+    let ground_mesh = g.add(bloodshot.Mesh3D.cyclorama(30.0, 10.0, -8.0, 3.6, 12.0))
+    let label_mesh = g.add(bloodshot.Mesh3D.panel())
+    let light_card = g.add(bloodshot.Mesh3D.panel())
+    let glyphs: [str; 10] = ["1", "2", "3", "4", "5", "6", "7", "8", "S", "T"]
+    let dark = hex_linear(0x2B2320u32)
+    let white = bloodshot.v3(1.0, 1.0, 1.0)
+    let alb: [bloodshot.Map3D; 20] = [
+        bloodshot.Map3D {}, bloodshot.Map3D {}, bloodshot.Map3D {}, bloodshot.Map3D {}, bloodshot.Map3D {},
+        bloodshot.Map3D {}, bloodshot.Map3D {}, bloodshot.Map3D {}, bloodshot.Map3D {}, bloodshot.Map3D {},
+        bloodshot.Map3D {}, bloodshot.Map3D {}, bloodshot.Map3D {}, bloodshot.Map3D {}, bloodshot.Map3D {},
+        bloodshot.Map3D {}, bloodshot.Map3D {}, bloodshot.Map3D {}, bloodshot.Map3D {}, bloodshot.Map3D {}
+    ]
+    let cov: [bloodshot.Map3D; 20] = [
+        bloodshot.Map3D {}, bloodshot.Map3D {}, bloodshot.Map3D {}, bloodshot.Map3D {}, bloodshot.Map3D {},
+        bloodshot.Map3D {}, bloodshot.Map3D {}, bloodshot.Map3D {}, bloodshot.Map3D {}, bloodshot.Map3D {},
+        bloodshot.Map3D {}, bloodshot.Map3D {}, bloodshot.Map3D {}, bloodshot.Map3D {}, bloodshot.Map3D {},
+        bloodshot.Map3D {}, bloodshot.Map3D {}, bloodshot.Map3D {}, bloodshot.Map3D {}, bloodshot.Map3D {}
+    ]
+    for gi in 0..10u64 {
+        let glyph = glyphs[gi]
+        for ink_i in 0..2u64 {
+            let ink = if ink_i == 0u64 { dark } else { white }
+            let alb_img = bloodshot.rasterize_text(64u32, 64u32, glyph, bloodshot.TextRasterOptions {
+                size_px: 46.0, face: ui.FACE_SEMIBOLD, align: .Center, x_px: 32.0, y_px: 5.0
+                color: linear_rgba(ink)
+            })?
+            let cov_img = bloodshot.rasterize_text(64u32, 64u32, glyph, bloodshot.TextRasterOptions {
+                size_px: 46.0, face: ui.FACE_SEMIBOLD, align: .Center, x_px: 32.0, y_px: 5.0
+                color: bloodshot.Rgba2D { r: 1.0, g: 1.0, b: 1.0, a: 1.0 }
+            })?
+            let slot = gi * 2u64 + ink_i
+            alb[slot] = alb_img.upload_srgb(mut g)?.clamp()
+            cov[slot] = cov_img.upload_linear(mut g)?.clamp()
+        }
+    }
+    let white_px = bloodshot.Color2D.fill(1u32, 1u32, bloodshot.Rgba2D { r: 1.0, g: 1.0, b: 1.0, a: 1.0 })
+    let emissive_map = white_px.upload_srgb(mut g)?.clamp()
+    MazeRig {
+        tile_mesh, wall_mesh, ground_mesh, label_mesh, light_card
+        label_alb: alb, label_cov: cov, emissive_map
+    }
+}
+
+priv fn state_linear(state: u8) -> bloodshot.V3 {
+    if state == DIJK_WALL {
+        hex_linear(0xD9CEC2u32)
+    } else if state == DIJK_FRONTIER {
+        hex_linear(0xD07E18u32)
+    } else if state == DIJK_SETTLED {
+        hex_linear(0xE9BDB3u32)
+    } else if state == DIJK_CURRENT {
+        hex_linear(0xC22A1Au32)
+    } else if state == DIJK_PATH {
+        hex_linear(0x6B140Cu32)
+    } else {
+        hex_linear(0xF1EAE2u32)
+    }
+}
+
+/// (current state, previous state, time the current state began) for one cell at `t_ns`.
+priv fn cell_state(changes: Vec<CellChange>, cell: u64, t_ns: u64) -> (u8, u8, u64) {
+    let cur: u8 = 0u8
+    let prev: u8 = 0u8
+    let since: u64 = 0u64
+    for i in 0..changes.len() {
+        let e = changes[i]
+        if e.cell == cell && e.at_ns <= t_ns {
+            prev = cur
+            cur = e.state
+            since = e.at_ns
+        }
+    }
+    (cur, prev, since)
+}
+
+priv fn cell_pos(idx: u64) -> (f32, f32) {
+    let r = idx / DIJK_COLS
+    let c = idx % DIJK_COLS
+    ((c.to_f32() - 3.5) * PITCH, (r.to_f32() - 2.5) * PITCH)
+}
+
+priv fn label_slot(idx: u64) -> u64 {
+    if idx == DIJK_START { return 8u64 }
+    if idx == DIJK_TARGET { return 9u64 }
+    let w = DIJK_WEIGHTS[idx]
+    if w == 0u8 { 100u64 } else { (w - 1u8).to_u64() }
+}
+
+priv fn solve_camera(t_s: f32) -> bloodshot.Camera3D {
+    let u = ui.clamp01((t_s - 15.0) / 10.5)
+    let eye = bloodshot.v3(0.40 - 0.10 * u, 3.90 - 0.10 * u, 5.80 - 0.30 * u)
+    let target = bloodshot.v3(0.0, 0.08, 0.0)
+    let forward = target.sub(eye).unit()
+    let focus = target.sub(eye).dot(forward)
+    bloodshot.Camera3D.photograph(eye, target, focus, 0.024, 0.050, 5.6)
+}
+
+pub fn draw_maze(rig: MazeRig, t_ns: u64, mut stage: bloodshot.Stage) {
+    let t_s = t_ns.to_f32() / 1_000_000_000.0
+    let open = solve_camera(t_s)
+    let close = solve_camera(t_s + stage.shutter_s)
+    stage.scene3d.begin_shutter(open, close, bloodshot.Trace3D {
+        spp: 24u32, bounces: 4u32, sample_key: .Some(191u64)
+        denoise_passes: 3u32, coverage_filter: 0.62
+        environment: bloodshot.v3(0.62, 0.59, 0.54), exposure: 1.55
+    })
+    let up = bloodshot.v3(0.0, 1.0, 0.0)
+    let target = bloodshot.v3(0.0, 0.05, 0.0)
+    stage.scene3d.area_light(rig.light_card, bloodshot.v3(-2.6, 5.0, 3.2), target, up, 3.5, 3.5, bloodshot.v3(90.0, 86.0, 80.0))
+    stage.scene3d.area_light(rig.light_card, bloodshot.v3(3.4, 3.0, 2.4), target, up, 4.0, 4.0, bloodshot.v3(24.0, 27.0, 32.0))
+    stage.scene3d.area_light(rig.light_card, bloodshot.v3(0.0, 3.2, -4.5), bloodshot.v3(0.0, 0.0, 0.5), up, 2.0, 3.0, bloodshot.v3(50.0, 45.0, 38.0))
+    let ground_mat = bloodshot.Material3D {
+        albedo: hex_linear(0xFFFCF6u32), roughness: 0.9
+    }
+    stage.scene3d.instance(rig.ground_mesh, bloodshot.Transform3D {}, ground_mat)
+    let changes = dijk_changes()
+    let pulse = 0.5 + 0.5 * std.f32.sin(2.0 * std.f32.PI * t_s / 0.8)
+    for idx in 0..DIJK_N {
+        let r = idx / DIJK_COLS
+        let c = idx % DIJK_COLS
+        let (x, z) = cell_pos(idx)
+        let is_wall = DIJK_GRID[r].byte(c) == 35u8
+        if is_wall {
+            let xf = bloodshot.Transform3D.at(bloodshot.v3(x, WALL_H * 0.5, z))
+            stage.scene3d.instance(rig.wall_mesh, xf, bloodshot.Material3D {
+                albedo: hex_linear(0xD9CEC2u32), roughness: 0.82
+            })
+            continue
+        }
+        let (cur, prev, since) = cell_state(changes, idx, t_ns)
+        let k = if prev == cur || since == 0u64 {
+            1.0
+        } else {
+            bloodshot.ease_at(bloodshot.Ease.Smoothstep, bloodshot.ramp(t_ns, since, COLOR_FADE_NS))
+        }
+        let base = bloodshot.V3.lerp(state_linear(prev), state_linear(cur), k)
+        let sc: f32 = 1.0
+        let hsc: f32 = 1.0
+        if cur == DIJK_CURRENT {
+            sc = 1.0 + 0.025 * pulse
+            hsc = 1.0 + 0.05 * pulse
+        }
+        if prev != DIJK_SETTLED && cur == DIJK_SETTLED {
+            let bu = bloodshot.ramp(t_ns, since, BOUNCE_NS)
+            let bounce = 1.0 + 0.06 * (1.0 - bu)
+            sc *= bounce
+            hsc *= bounce
+        }
+        let emission = bloodshot.v3(0.0, 0.0, 0.0)
+        if cur == DIJK_CURRENT {
+            emission = base.mul(0.10 + 0.10 * pulse)
+        } else if cur == DIJK_PATH {
+            emission = base.mul(0.06 * k)
+        }
+        let mat = bloodshot.Material3D {
+            albedo: base
+            roughness: 0.36
+            clearcoat: 0.35
+            coat_roughness: 0.18
+            base_ior: 1.46
+            emission
+            emissive_map: rig.emissive_map
+        }
+        let xf = bloodshot.Transform3D.at(bloodshot.v3(x, TILE_H * 0.5 * hsc, z)).scaled(sc, hsc, sc)
+        stage.scene3d.instance(rig.tile_mesh, xf, mat)
+        let slot = label_slot(idx)
+        if slot < 10u64 {
+            let ink_i = if cur == DIJK_CURRENT || cur == DIJK_PATH { 1u64 } else { 0u64 }
+            let map_slot = slot * 2u64 + ink_i
+            let label_mat = bloodshot.Material3D {
+                albedo: bloodshot.v3(1.0, 1.0, 1.0)
+                roughness: 0.6
+                albedo_map: rig.label_alb[map_slot]
+                alpha_map: rig.label_cov[map_slot]
+                alpha_cutoff: 0.5
+            }
+            let rot = bloodshot.Transform3D {}.scaled(LABEL_SIZE, LABEL_SIZE, LABEL_SIZE).pitch(-std.f32.PI * 0.5)
+            let lxf = bloodshot.Transform3D { origin: bloodshot.v3(x, TILE_H * hsc + 0.002, z), ..rot }
+            stage.scene3d.instance(rig.label_mesh, lxf, label_mat)
+        }
+    }
+}

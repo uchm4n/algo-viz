@@ -68,6 +68,7 @@ pub fn dijk_path_ns(index: u64, path_len: u64) -> u64 {
     T_FOUND_NS + ((T_PATH_END_NS - T_FOUND_NS) * i) / last
 }
 
+@derive(Copy)
 pub struct CellChange {
     pub cell: u64
     pub at_ns: u64

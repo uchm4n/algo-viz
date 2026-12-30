@@ -4,33 +4,46 @@ namespace bloodshot.hero_algo_viz
 priv const BG: ui.Color = ui.Color.from_rgb(0xF7F3EEu32, 1.0)
 
 @derive(Copy)
-pub struct FilmRig {}
+pub struct FilmRig {
+    maze: MazeRig
+}
 
 impl bloodshot.Painter for FilmRig {
-    fn draw(_r: FilmRig, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
-        let _ = stage.shutter_s
-        draw_frame(mut v, mut stage, sample.t_ns)
+    fn draw(r: FilmRig, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
+        let t_ns = sample.t_ns
+        if t_ns >= T_SOLVE_NS {
+            v.stack("root", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
+                draw_maze(r.maze, t_ns, mut stage)
+                stage.set_cinema_grade(bloodshot.gpu.CinemaGrade.studio_neutral())
+                let _ = v
+            }
+        } else {
+            draw_frame(mut v, mut stage, t_ns)
+        }
     }
 }
 
-priv fn build_scene() -> bloodshot.Scene<FilmRig> fails { bloodshot.Error } {
+priv fn build_scene() -> bloodshot.Scene<FilmRig> needs { bloodshot.TextHost } fails { bloodshot.Error } {
     let seq = bloodshot.Seq.new()
     let _ = seq.beat("Start")
     seq.seek(bloodshot.ms(30000))
     let _ = seq.beat("End")
+    let g = bloodshot.Geometry3D {}
+    let maze = build_maze(mut g)?
     bloodshot.Scene<FilmRig> {
         title: "Algo-viz"
         duration_ns: bloodshot.ms(30000)
-        rig: FilmRig {}
+        rig: FilmRig { maze: maze }
+        geometry: move g
         spec: bloodshot.CanvasSpec.hd1080p60()
         tl: seq.compile_timeline()?
         auto_glide: true
-        cuts: [T_BINARY_NS, T_QUICK_NS, T_BFS_NS, T_DIJKSTRA_NS, T_PLAY_NS]
+        cuts: [T_BINARY_NS, T_QUICK_NS, T_BFS_NS, T_DIJKSTRA_NS, T_PLAY_NS, T_SOLVE_NS]
         audio: []
     }
 }
 
-pub fn hero_algo_viz_scene() -> bloodshot.Scene<FilmRig> fails { bloodshot.Error } {
+pub fn hero_algo_viz_scene() -> bloodshot.Scene<FilmRig> needs { bloodshot.TextHost } fails { bloodshot.Error } {
     build_scene()
 }
 
