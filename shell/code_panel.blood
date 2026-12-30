@@ -20,13 +20,32 @@ pub fn code_panel(s: algo_viz.State, mut v: ui.View<algo_viz.Msg>) {
         let panel_st = v.style(ui.Style { bg: .Some(p.surface), border_w: 1.0, border: .Some(p.line), radius: 8.0 })
         v.col("code-box", ui.Box { w: .Fill, h: .Fill, style: panel_st }) { mut v =>
             v.scroll("code-scroll", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(16.0) }) { mut v =>
-                let line_st = v.style(ui.Style { color: .Some(p.ink), font: ui.Font.sized(12.0, ui.FACE_MONO), text_trim: .Cap })
+                let mono = ui.Font.sized(12.0, ui.FACE_MONO)
                 let lines = std.text.lines(code)
+                let lexer = syntax.start(algo_viz.shell.lang_hint(s.lang))
+                let spans: Vec<syntax.Span> = []
                 v.col("lines", ui.Box { w: .Fill, h: .Hug, gap: 3.0 }) { mut v =>
                     for i in 0..lines.len() {
                         let raw = lines[i]
-                        let line: str = if raw.len() == 0u64 { " " } else { raw }
-                        v.text("ln-${i}", line, line_st)
+                        if raw.len() == 0u64 {
+                            let blank_st = v.style(ui.Style { color: .Some(p.ink), font: mono, text_trim: .Cap })
+                            v.text("ln-${i}", " ", blank_st)
+                        } else {
+                            syntax.lex_line(mut lexer, raw, mut spans)
+                            v.row("ln-${i}", ui.Box { w: .Fill, h: .Hug, gap: 0.0 }) { mut v =>
+                                for j in 0..spans.len() {
+                                    let sp = spans[j]
+                                    let piece: str = raw[sp.start..sp.end].clone()
+                                    let st = v.style(ui.Style {
+                                        color: .Some(algo_viz.shell.tone_color(sp.tone, p))
+                                        font: mono
+                                        text_trim: .Cap
+                                    })
+                                    let pw = v.measure_text(piece, mono)
+                                    v.text_box("sp-${j}", piece, .Fixed { pt: pw }, .Hug, st)
+                                }
+                            }
+                        }
                     }
                 }
             }

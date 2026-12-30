@@ -1,0 +1,65 @@
+namespace algo_viz.shell
+
+pub fn lang_hint(l: algo_viz.algos.Lang) -> str {
+    match l {
+        algo_viz.algos.Lang.Blood => "blood"
+        algo_viz.algos.Lang.Python => "python"
+        algo_viz.algos.Lang.JavaScript => "javascript"
+    }
+}
+
+pub fn tone_color(tone: syntax.Tone, p: algo_viz.shell.Palette) -> ui.Color {
+    match tone {
+        syntax.Tone.Keyword => p.brick
+        syntax.Tone.StringLit => p.olive
+        syntax.Tone.Number => p.ochre
+        syntax.Tone.Constant => p.ochre
+        syntax.Tone.Comment => p.muted
+        syntax.Tone.Function => p.brick_deep
+        syntax.Tone.Type => p.brick_deep
+        syntax.Tone.Operator => p.muted
+        syntax.Tone.Punctuation => p.muted
+        syntax.Tone.Addition => p.olive
+        syntax.Tone.Deletion => p.brick
+        syntax.Tone.Info => p.muted
+        _ => p.ink
+    }
+}
+
+test "language hints resolve to the matching lexer" {
+    assert algo_viz.shell.lang_hint(.Blood) == "blood"
+    assert algo_viz.shell.lang_hint(.Python) == "python"
+    assert algo_viz.shell.lang_hint(.JavaScript) == "javascript"
+    assert syntax.lang_from_name(algo_viz.shell.lang_hint(.Blood)) is syntax.Lang.Blood
+    assert syntax.lang_from_name(algo_viz.shell.lang_hint(.Python)) is syntax.Lang.Python
+    assert syntax.lang_from_name(algo_viz.shell.lang_hint(.JavaScript)) is syntax.Lang.WebScript
+}
+
+test "tone colors map to palette roles" {
+    let l = algo_viz.shell.palette(.Light)
+    let d = algo_viz.shell.palette(.Dark)
+    assert algo_viz.shell.tone_color(.Keyword, l) == l.brick
+    assert algo_viz.shell.tone_color(.StringLit, l) == l.olive
+    assert algo_viz.shell.tone_color(.Number, l) == l.ochre
+    assert algo_viz.shell.tone_color(.Constant, l) == l.ochre
+    assert algo_viz.shell.tone_color(.Comment, l) == l.muted
+    assert algo_viz.shell.tone_color(.Function, l) == l.brick_deep
+    assert algo_viz.shell.tone_color(.Type, l) == l.brick_deep
+    assert algo_viz.shell.tone_color(.Operator, l) == l.muted
+    assert algo_viz.shell.tone_color(.Punctuation, l) == l.muted
+    assert algo_viz.shell.tone_color(.Plain, l) == l.ink
+    assert algo_viz.shell.tone_color(.Space, l) == l.ink
+    assert algo_viz.shell.tone_color(.Variable, l) == l.ink
+    assert algo_viz.shell.tone_color(.Parameter, l) == l.ink
+    assert algo_viz.shell.tone_color(.Property, l) == l.ink
+    assert algo_viz.shell.tone_color(.Addition, l) == l.olive
+    assert algo_viz.shell.tone_color(.Deletion, l) == l.brick
+    assert algo_viz.shell.tone_color(.Info, l) == l.muted
+    assert algo_viz.shell.tone_color(.Keyword, d) == d.brick
+    assert algo_viz.shell.tone_color(.StringLit, d) == d.olive
+    assert algo_viz.shell.tone_color(.Number, d) == d.ochre
+    assert algo_viz.shell.tone_color(.Comment, d) == d.muted
+    assert algo_viz.shell.tone_color(.Function, d) == d.brick_deep
+    assert algo_viz.shell.tone_color(.Type, d) == d.brick_deep
+    assert l.brick != l.olive && l.olive != l.ochre && l.ochre != l.muted && l.brick != l.muted
+}
