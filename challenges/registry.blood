@@ -1,0 +1,46 @@
+namespace algo_viz.challenges
+
+pub struct ChallengeSpec {
+    pub title: str
+    pub prompt: str
+    pub starter: fn(algo_viz.algos.Lang) -> str
+    pub harness: fn(algo_viz.algos.Lang) -> str
+}
+
+pub fn all() -> [ChallengeSpec; 2] {
+    [
+        ChallengeSpec {
+            title: "Bubble Sort"
+            prompt: "Write bubble_sort so it sorts the array in ascending order. Choose a language tab and press Run to check the tests."
+            starter: algo_viz.challenges.bubble_sort.starter
+            harness: algo_viz.challenges.bubble_sort.harness
+        }
+        ChallengeSpec {
+            title: "Binary Search"
+            prompt: "Write binary_search(a, target) that returns the index of target in the sorted array a, or -1 when it is not present. Choose a language tab and press Run to check the tests."
+            starter: algo_viz.challenges.binary_search.starter
+            harness: algo_viz.challenges.binary_search.harness
+        }
+    ]
+}
+
+test "challenge registry exposes two challenges" {
+    let cs = algo_viz.challenges.all()
+    assert cs.len() == 2u64
+    assert cs[0].title == "Bubble Sort"
+    assert cs[1].title == "Binary Search"
+    for i in 0..cs.len() {
+        assert cs[i].prompt.len() > 0u64
+        let b = (cs[i].starter)(.Blood)
+        let p = (cs[i].starter)(.Python)
+        let j = (cs[i].starter)(.JavaScript)
+        assert b.len() > 0u64 && p.len() > 0u64 && j.len() > 0u64
+        assert b != p && b != j && p != j
+        let hb = (cs[i].harness)(.Blood)
+        let hp = (cs[i].harness)(.Python)
+        let hj = (cs[i].harness)(.JavaScript)
+        assert hb.len() > 0u64 && hp.len() > 0u64 && hj.len() > 0u64
+        assert hb != hp && hb != hj && hp != hj
+        assert hb.contains("FAIL") && hp.contains("FAIL") && hj.contains("FAIL")
+    }
+}

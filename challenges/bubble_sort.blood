@@ -1,0 +1,140 @@
+namespace algo_viz.challenges.bubble_sort
+
+const STARTER_BLOOD: str = r#"pub fn bubble_sort(mut a: [i64]) {
+    // Write your code here
+}"#
+
+const STARTER_PYTHON: str = r#"def bubble_sort(a):
+    # Write your code here
+    return a"#
+
+const STARTER_JAVASCRIPT: str = r#"function bubbleSort(a) {
+  // Write your code here
+  return a;
+}"#
+
+const HARNESS_BLOOD: str = r#"fn fmt(a: [i64]) -> str {
+    let out = "["
+    for i in 0..a.len() {
+        if i > 0u64 {
+            out.push(", ")
+        }
+        out.push("${a[i]}")
+    }
+    out.push("]")
+    out
+}
+
+fn check(mut passed: u64, n: u64, got: [i64], want: [i64]) -> u64 needs { std.sys.Stdio } {
+    let same = got.len() == want.len()
+    if same {
+        for i in 0..got.len() {
+            if got[i] != want[i] {
+                same = false
+            }
+        }
+    }
+    if same {
+        std.sys.Stdio.eprintln("ok ${n}")
+        passed + 1u64
+    } else {
+        std.sys.Stdio.eprintln("FAIL ${n}: expected ${fmt(want)}, got ${fmt(got)}")
+        passed
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let passed = 0u64
+        let a1: Vec<i64> = [7, 3, 9, 1, 5, 8, 2, 6]
+        bubble_sort(mut a1)
+        let w1: Vec<i64> = [1, 2, 3, 5, 6, 7, 8, 9]
+        passed = check(mut passed, 1u64, a1, w1)
+        let a2: Vec<i64> = [3, 1, 2]
+        bubble_sort(mut a2)
+        let w2: Vec<i64> = [1, 2, 3]
+        passed = check(mut passed, 2u64, a2, w2)
+        let a3: Vec<i64> = [1, 2, 3]
+        bubble_sort(mut a3)
+        let w3: Vec<i64> = [1, 2, 3]
+        passed = check(mut passed, 3u64, a3, w3)
+        let a4: Vec<i64> = [2, 2, 1]
+        bubble_sort(mut a4)
+        let w4: Vec<i64> = [1, 2, 2]
+        passed = check(mut passed, 4u64, a4, w4)
+        if passed == 4u64 {
+            0u8
+        } else {
+            1u8
+        }
+    }
+}"#
+
+const HARNESS_PYTHON: str = r#"import sys
+
+
+def _check(passed, n, got, want):
+    if got == want:
+        print(f"ok {n}")
+        return passed + 1
+    print(f"FAIL {n}: expected {want}, got {got}")
+    return passed
+
+
+passed = 0
+passed = _check(passed, 1, bubble_sort([7, 3, 9, 1, 5, 8, 2, 6]), [1, 2, 3, 5, 6, 7, 8, 9])
+passed = _check(passed, 2, bubble_sort([3, 1, 2]), [1, 2, 3])
+passed = _check(passed, 3, bubble_sort([1, 2, 3]), [1, 2, 3])
+passed = _check(passed, 4, bubble_sort([2, 2, 1]), [1, 2, 2])
+sys.exit(0 if passed == 4 else 1)"#
+
+const HARNESS_JAVASCRIPT: str = r#"function _check(passed, n, got, want) {
+  const same = got.length === want.length && got.every((v, i) => v === want[i]);
+  if (same) {
+    console.log(`ok ${n}`);
+    return passed + 1;
+  }
+  console.log(`FAIL ${n}: expected [${want}], got [${got}]`);
+  return passed;
+}
+
+let passed = 0;
+passed = _check(passed, 1, bubbleSort([7, 3, 9, 1, 5, 8, 2, 6]), [1, 2, 3, 5, 6, 7, 8, 9]);
+passed = _check(passed, 2, bubbleSort([3, 1, 2]), [1, 2, 3]);
+passed = _check(passed, 3, bubbleSort([1, 2, 3]), [1, 2, 3]);
+passed = _check(passed, 4, bubbleSort([2, 2, 1]), [1, 2, 2]);
+process.exit(passed === 4 ? 0 : 1);"#
+
+pub fn starter(lang: algo_viz.algos.Lang) -> str {
+    match lang {
+        algo_viz.algos.Lang.Blood => STARTER_BLOOD
+        algo_viz.algos.Lang.Python => STARTER_PYTHON
+        algo_viz.algos.Lang.JavaScript => STARTER_JAVASCRIPT
+    }
+}
+
+pub fn harness(lang: algo_viz.algos.Lang) -> str {
+    match lang {
+        algo_viz.algos.Lang.Blood => HARNESS_BLOOD
+        algo_viz.algos.Lang.Python => HARNESS_PYTHON
+        algo_viz.algos.Lang.JavaScript => HARNESS_JAVASCRIPT
+    }
+}
+
+test "bubble sort starters and harnesses exist and differ" {
+    let sb = starter(.Blood)
+    let sp = starter(.Python)
+    let sj = starter(.JavaScript)
+    assert sb.len() > 0u64 && sp.len() > 0u64 && sj.len() > 0u64
+    assert sb != sp && sb != sj && sp != sj
+    assert sb.contains("bubble_sort")
+    assert sp.contains("bubble_sort")
+    assert sj.contains("bubbleSort")
+    let hb = harness(.Blood)
+    let hp = harness(.Python)
+    let hj = harness(.JavaScript)
+    assert hb.len() > 0u64 && hp.len() > 0u64 && hj.len() > 0u64
+    assert hb != hp && hb != hj && hp != hj
+    assert hb.contains("ok") && hp.contains("ok") && hj.contains("ok")
+    assert hb.contains("FAIL") && hp.contains("FAIL") && hj.contains("FAIL")
+}

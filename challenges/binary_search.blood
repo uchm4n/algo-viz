@@ -1,0 +1,111 @@
+namespace algo_viz.challenges.binary_search
+
+const STARTER_BLOOD: str = r#"pub fn binary_search(a: [i64], t: i64) -> i64 {
+    // Write your code here
+    -1
+}"#
+
+const STARTER_PYTHON: str = r#"def binary_search(a, target):
+    # Write your code here
+    return -1"#
+
+const STARTER_JAVASCRIPT: str = r#"function binarySearch(a, target) {
+  // Write your code here
+  return -1;
+}"#
+
+const HARNESS_BLOOD: str = r#"fn check(mut passed: u64, n: u64, got: i64, want: i64) -> u64 needs { std.sys.Stdio } {
+    if got == want {
+        std.sys.Stdio.eprintln("ok ${n}")
+        passed + 1u64
+    } else {
+        std.sys.Stdio.eprintln("FAIL ${n}: expected ${want}, got ${got}")
+        passed
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let passed = 0u64
+        let a: Vec<i64> = [1, 3, 5, 7, 9, 11, 13, 15]
+        passed = check(mut passed, 1u64, binary_search(a, 13), 6)
+        passed = check(mut passed, 2u64, binary_search(a, 1), 0)
+        passed = check(mut passed, 3u64, binary_search(a, 9), 4)
+        passed = check(mut passed, 4u64, binary_search(a, 16), -1)
+        if passed == 4u64 {
+            0u8
+        } else {
+            1u8
+        }
+    }
+}"#
+
+const HARNESS_PYTHON: str = r#"import sys
+
+
+def _check(passed, n, got, want):
+    if got == want:
+        print(f"ok {n}")
+        return passed + 1
+    print(f"FAIL {n}: expected {want}, got {got}")
+    return passed
+
+
+passed = 0
+a = [1, 3, 5, 7, 9, 11, 13, 15]
+passed = _check(passed, 1, binary_search(a, 13), 6)
+passed = _check(passed, 2, binary_search(a, 1), 0)
+passed = _check(passed, 3, binary_search(a, 9), 4)
+passed = _check(passed, 4, binary_search(a, 16), -1)
+sys.exit(0 if passed == 4 else 1)"#
+
+const HARNESS_JAVASCRIPT: str = r#"function _check(passed, n, got, want) {
+  if (got === want) {
+    console.log(`ok ${n}`);
+    return passed + 1;
+  }
+  console.log(`FAIL ${n}: expected ${want}, got ${got}`);
+  return passed;
+}
+
+let passed = 0;
+const a = [1, 3, 5, 7, 9, 11, 13, 15];
+passed = _check(passed, 1, binarySearch(a, 13), 6);
+passed = _check(passed, 2, binarySearch(a, 1), 0);
+passed = _check(passed, 3, binarySearch(a, 9), 4);
+passed = _check(passed, 4, binarySearch(a, 16), -1);
+process.exit(passed === 4 ? 0 : 1);"#
+
+pub fn starter(lang: algo_viz.algos.Lang) -> str {
+    match lang {
+        algo_viz.algos.Lang.Blood => STARTER_BLOOD
+        algo_viz.algos.Lang.Python => STARTER_PYTHON
+        algo_viz.algos.Lang.JavaScript => STARTER_JAVASCRIPT
+    }
+}
+
+pub fn harness(lang: algo_viz.algos.Lang) -> str {
+    match lang {
+        algo_viz.algos.Lang.Blood => HARNESS_BLOOD
+        algo_viz.algos.Lang.Python => HARNESS_PYTHON
+        algo_viz.algos.Lang.JavaScript => HARNESS_JAVASCRIPT
+    }
+}
+
+test "binary search starters and harnesses exist and differ" {
+    let sb = starter(.Blood)
+    let sp = starter(.Python)
+    let sj = starter(.JavaScript)
+    assert sb.len() > 0u64 && sp.len() > 0u64 && sj.len() > 0u64
+    assert sb != sp && sb != sj && sp != sj
+    assert sb.contains("binary_search")
+    assert sp.contains("binary_search")
+    assert sj.contains("binarySearch")
+    let hb = harness(.Blood)
+    let hp = harness(.Python)
+    let hj = harness(.JavaScript)
+    assert hb.len() > 0u64 && hp.len() > 0u64 && hj.len() > 0u64
+    assert hb != hp && hb != hj && hp != hj
+    assert hb.contains("ok") && hp.contains("ok") && hj.contains("ok")
+    assert hb.contains("FAIL") && hp.contains("FAIL") && hj.contains("FAIL")
+}
