@@ -10,6 +10,46 @@ pub fn challenge_page(s: algo_viz.State, mut v: ui.View<algo_viz.Msg>) {
         let prompt_st = v.style(ui.Style { color: .Some(p.muted), font: ui.Font.sized(13.0, ui.FACE_REGULAR) })
         v.text("title", spec.title, title_st)
         v.text("prompt", spec.prompt, prompt_st)
-        algo_viz.shell.editor_panel(s, mut v)
+        v.row("split", ui.Box { w: .Fill, h: .Fill, gap: 20.0 }) { mut v =>
+            algo_viz.shell.editor_panel(s, mut v)
+            let panel_st = v.style(ui.Style { bg: .Some(p.surface), border_w: 1.0, border: .Some(p.line), radius: 8.0 })
+            v.col("output-panel", ui.Box {
+                w: .Fill
+                h: .Fill
+                gap: 12.0
+                pad: ui.Insets.all(18.0)
+                style: panel_st
+            }) { mut v =>
+                ui.kit.button(mut v, "run", "Run", ui.kit.ButtonStyle { kind: .Primary, size: .Md }, s.theme, algo_viz.Msg.Run)
+                let (status_text, status_color) = match s.outcome {
+                    .NotRun => ("Run your code to check the tests.", p.muted)
+                    .Passed => ("All tests passed", p.olive)
+                    .Failed => ("Tests failed", p.brick)
+                    .Error => ("Could not run", p.brick)
+                }
+                let status_st = v.style(ui.Style { color: .Some(status_color), font: ui.Font.sized(13.0, ui.FACE_MEDIUM) })
+                v.text("status", status_text, status_st)
+                let mono = ui.Font.sized(12.0, ui.FACE_MONO)
+                v.scroll("result-scroll", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                    if s.outcome is .NotRun || s.output.len() == 0u64 {
+                        let ph_st = v.style(ui.Style { color: .Some(p.muted), font: mono })
+                        v.text("placeholder", "Output will appear here.", ph_st)
+                    } else {
+                        let out_st = v.style(ui.Style { color: .Some(p.ink), font: mono })
+                        let lines = std.text.lines(s.output)
+                        v.col("result-lines", ui.Box { w: .Fill, h: .Hug, gap: 3.0 }) { mut v =>
+                            for i in 0..lines.len() {
+                                let raw = lines[i]
+                                if raw.len() == 0u64 {
+                                    v.text("ln-${i}", " ", out_st)
+                                } else {
+                                    v.text("ln-${i}", raw, out_st)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

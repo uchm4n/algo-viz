@@ -14,6 +14,10 @@ What it visualizes:
 
 The drawer menu opens on launch, pushes the page aside, switches algorithms, and opens Settings.
 
+## Challenges
+
+Challenges live in the drawer beside the algorithm library. Pick **Bubble Sort** or **Binary Search**, edit the starter code in Blood, Python, or JavaScript, and press **Run** to execute the tests and see the results in the output panel. Code runs with the installed `blood`, `python3`, and `node` runtimes (they must be on `PATH`) with a 3-second timeout; there is no execution sandbox. Editors stay in memory per challenge and language while the app runs and reset on relaunch.
+
 ## Demo
 
 https://github.com/user-attachments/assets/e3b8bed1-3aed-419f-99f3-65a084b7b371

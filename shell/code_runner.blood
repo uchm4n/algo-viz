@@ -92,6 +92,22 @@ pub fn run_code(l: algo_viz.algos.Lang, code: str, harness: str) -> RunResult ne
     RunResult { outcome: outcome, output: shown }
 }
 
+pub fn run_current(mut s: algo_viz.State) needs { std.sys.Process, std.sys.Fs } {
+    if s.page is .Challenge(i) {
+        let cs = algo_viz.challenges.all()
+        if i < cs.len() {
+            let slot = slot_index(i, s.lang)
+            if slot < s.editors.len() && s.editors[slot].is_some() {
+                let code = algo_viz.shell.current_editor_text(s)
+                let harness = (cs[i].harness)(s.lang)
+                let r = algo_viz.shell.run_code(s.lang, code, harness)
+                s.outcome = r.outcome
+                s.output = r.output
+            }
+        }
+    }
+}
+
 test "runner helpers build commands and paths" {
     assert program_for(.Blood) == "blood"
     assert program_for(.Python) == "python3"
@@ -148,5 +164,105 @@ test "python runner reports a timeout as a timeout error" {
         let timed = run_code(.Python, "x = 1\n", "import time\ntime.sleep(10)\n")
         assert timed.outcome is .Error
         assert timed.output == "Timed out after 3 seconds"
+    }
+}
+
+const REF_BUBBLE_BLOOD: str = r#"pub fn bubble_sort(mut a: [i64]) {
+    let n = a.len()
+    for i in 0..n {
+        for j in 0..n - 1u64 - i {
+            if a[j] > a[j + 1u64] {
+                let t = a[j]
+                a[j] = a[j + 1u64]
+                a[j + 1u64] = t
+            }
+        }
+    }
+}"#
+const REF_BUBBLE_PY: str = r#"def bubble_sort(a):
+    n = len(a)
+    for i in range(n):
+        for j in range(0, n - 1 - i):
+            if a[j] > a[j + 1]:
+                a[j], a[j + 1] = a[j + 1], a[j]
+    return a"#
+const REF_BUBBLE_JS: str = r#"function bubbleSort(a) {
+  for (let i = 0; i < a.length; i++) {
+    for (let j = 0; j < a.length - 1 - i; j++) {
+      if (a[j] > a[j + 1]) {
+        [a[j], a[j + 1]] = [a[j + 1], a[j]];
+      }
+    }
+  }
+  return a;
+}"#
+const REF_BINARY_BLOOD: str = r#"pub fn binary_search(a: [i64], t: i64) -> i64 {
+    let lo: i64 = 0
+    let hi: i64 = a.len().to_i64() - 1
+    while lo <= hi {
+        let mid = (lo + hi) / 2
+        let v = a[mid.to_u64()]
+        if v == t {
+            return mid
+        } else if v < t {
+            lo = mid + 1
+        } else {
+            hi = mid - 1
+        }
+    }
+    -1
+}"#
+const REF_BINARY_PY: str = r#"def binary_search(a, target):
+    lo, hi = 0, len(a) - 1
+    while lo <= hi:
+        mid = (lo + hi) // 2
+        if a[mid] == target:
+            return mid
+        if a[mid] < target:
+            lo = mid + 1
+        else:
+            hi = mid - 1
+    return -1"#
+const REF_BINARY_JS: str = r#"function binarySearch(a, target) {
+  let lo = 0;
+  let hi = a.length - 1;
+  while (lo <= hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (a[mid] === target) return mid;
+    if (a[mid] < target) lo = mid + 1;
+    else hi = mid - 1;
+  }
+  return -1;
+}"#
+
+fn run_solution(challenge: u64, lang: algo_viz.algos.Lang, reference: str) -> algo_viz.State
+    needs { std.sys.Process, std.sys.Fs } {
+    let s = algo_viz.State {}
+    algo_viz.apply(mut s, algo_viz.Msg.Challenge(challenge))
+    algo_viz.apply(mut s, algo_viz.Msg.SetLang(lang))
+    algo_viz.shell.editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    algo_viz.shell.editor_input(mut s, .Text(reference.clone()))
+    run_current(mut s)
+    s
+}
+
+test "reference solutions pass every challenge harness" {
+    provide { std.sys.SystemProcess, std.sys.SystemFs } {
+        let r1 = run_solution(0u64, .Blood, REF_BUBBLE_BLOOD)
+        assert r1.outcome is .Passed && r1.output.contains("ok 1")
+        let r2 = run_solution(0u64, .Python, REF_BUBBLE_PY)
+        assert r2.outcome is .Passed && r2.output.contains("ok 1")
+        let r3 = run_solution(0u64, .JavaScript, REF_BUBBLE_JS)
+        assert r3.outcome is .Passed && r3.output.contains("ok 1")
+        let r4 = run_solution(1u64, .Blood, REF_BINARY_BLOOD)
+        assert r4.outcome is .Passed && r4.output.contains("ok 1")
+        let r5 = run_solution(1u64, .Python, REF_BINARY_PY)
+        assert r5.outcome is .Passed && r5.output.contains("ok 1")
+        let r6 = run_solution(1u64, .JavaScript, REF_BINARY_JS)
+        assert r6.outcome is .Passed && r6.output.contains("ok 1")
+        let s = algo_viz.State {}
+        algo_viz.apply(mut s, algo_viz.Msg.Challenge(0u64))
+        run_current(mut s)
+        assert s.outcome is .Failed && s.output.len() > 0u64
     }
 }
