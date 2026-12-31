@@ -3,6 +3,8 @@ namespace algo_viz.shell
 const EDITOR_ROW_H: f32 = 18.0
 const EDITOR_ROW_GAP: f32 = 3.0
 const EDITOR_STEP: f32 = 21.0
+const EDITOR_SEL_H: f32 = 16.0
+const EDITOR_CARET_H: f32 = 14.0
 
 priv fn emit_piece(
     mut v: ui.View<algo_viz.Msg>,
@@ -42,6 +44,22 @@ priv fn pointer_pos(x: f32, y: f32, char_w: f32, last_line: u64) -> (u64, u64) {
     (line, col)
 }
 
+priv fn line_selection(n: u64, line_start: u64, sel_a: u64, sel_b: u64) -> (u64, u64, bool) {
+    let end_selected = sel_a < sel_b && sel_a <= line_start + n && line_start + n < sel_b
+    let rel_a: u64 = if sel_a > line_start { sel_a - line_start } else { 0u64 }
+    let rel_b: u64 = if sel_b > line_start { sel_b - line_start } else { 0u64 }
+    let s0: u64 = if rel_a > n { n } else { rel_a }
+    let s1: u64 = if rel_b > n { n } else { rel_b }
+    (s0, s1, end_selected)
+}
+
+priv fn split_span(a: u64, b: u64, s0: u64, s1: u64) -> [(u64, u64, bool); 3] {
+    if a >= b { return [(a, a, false), (a, a, true), (a, a, false)] }
+    let cut_a = std.num.clamp(s0, a, b)
+    let cut_b = std.num.clamp(s1, a, b)
+    [(a, cut_a, false), (cut_a, cut_b, true), (cut_b, b, false)]
+}
+
 pub fn editor_panel(s: algo_viz.State, mut v: ui.View<algo_viz.Msg>) {
     let p = algo_viz.shell.palette(s.theme)
     let labels: [str; 3] = [
@@ -76,26 +94,28 @@ pub fn editor_panel(s: algo_viz.State, mut v: ui.View<algo_viz.Msg>) {
                                     let raw = lines[i]
                                     let n = raw.len()
                                     let is_cursor_line = cursor >= line_start && cursor <= line_start + n
-                                    let blank_selected = sel_a < sel_b && sel_a <= line_start && line_start < sel_b
-                                    let rel_a: u64 = if sel_a > line_start { sel_a - line_start } else { 0u64 }
-                                    let rel_b: u64 = if sel_b > line_start { sel_b - line_start } else { 0u64 }
-                                    let s0: u64 = if rel_a > n { n } else { rel_a }
-                                    let s1: u64 = if rel_b > n { n } else { rel_b }
+                                    let (s0, s1, end_selected) = algo_viz.shell.line_selection(n, line_start, sel_a, sel_b)
                                     let has_sel = s1 > s0
                                     v.stack("ln-${i}", ui.Box { w: .Fill, h: .Fixed { pt: EDITOR_ROW_H } }) { mut v =>
                                         // Text nodes paint no Style.bg surface, so the selection highlight is a rect behind the text.
-                                        if has_sel || (n == 0u64 && blank_selected) {
-                                            let sel_x: f32 = if has_sel { v.measure_text(raw[0..s0], mono) } else { 0.0 }
+                                        if has_sel || end_selected {
+                                            let sel_x: f32 = if has_sel {
+                                                v.measure_text(raw[0..s0], mono)
+                                            } else if n == 0u64 {
+                                                0.0
+                                            } else {
+                                                v.measure_text(raw, mono)
+                                            }
                                             let sel_w: f32 = if has_sel { v.measure_text(raw[s0..s1], mono) } else { space_w }
                                             let sel_st = v.style(ui.Style { bg: .Some(p.brick_soft) })
                                             v.row("sel", ui.Box { w: .Fill, h: .Fill, gap: 0.0, align: .Center }) { mut v =>
                                                 v.spacer("pad", .Fixed { pt: sel_x }, .Fixed { pt: 0.0 })
-                                                v.rect("bg", ui.Box { w: .Fixed { pt: sel_w }, h: .Fixed { pt: 16.0 }, style: sel_st })
+                                                v.rect("bg", ui.Box { w: .Fixed { pt: sel_w }, h: .Fixed { pt: EDITOR_SEL_H }, style: sel_st })
                                             }
                                         }
                                         v.row("text", ui.Box { w: .Fill, h: .Fill, gap: 0.0, align: .Center }) { mut v =>
                                             if n == 0u64 {
-                                                let bg: Option<ui.Color> = if blank_selected { .Some(p.brick_soft) } else { .None }
+                                                let bg: Option<ui.Color> = if end_selected { .Some(p.brick_soft) } else { .None }
                                                 let blank_st = v.style(ui.Style { color: .Some(p.ink), font: mono, text_trim: .Cap, bg })
                                                 v.text_box("blank", " ", .Fixed { pt: space_w }, .Hug, blank_st)
                                             } else {
@@ -105,13 +125,13 @@ pub fn editor_panel(s: algo_viz.State, mut v: ui.View<algo_viz.Msg>) {
                                                     let a = sp.start
                                                     let b = sp.end
                                                     if has_sel {
-                                                        let before_end = if b < s0 { b } else { s0 }
-                                                        algo_viz.shell.emit_piece(mut v, "sp-${j}-b", raw, a, before_end, sp.tone, p, mono, false)
-                                                        let in_a = if a > s0 { a } else { s0 }
-                                                        let in_b = if b < s1 { b } else { s1 }
-                                                        algo_viz.shell.emit_piece(mut v, "sp-${j}-s", raw, in_a, in_b, sp.tone, p, mono, true)
-                                                        let after_a = if a > s1 { a } else { s1 }
-                                                        algo_viz.shell.emit_piece(mut v, "sp-${j}-a", raw, after_a, b, sp.tone, p, mono, false)
+                                                        let pieces = algo_viz.shell.split_span(a, b, s0, s1)
+                                                        let (ba, bb, bsel) = pieces[0]
+                                                        let (ia, ib, isel) = pieces[1]
+                                                        let (aa, ab, asel) = pieces[2]
+                                                        algo_viz.shell.emit_piece(mut v, "sp-${j}-b", raw, ba, bb, sp.tone, p, mono, bsel)
+                                                        algo_viz.shell.emit_piece(mut v, "sp-${j}-s", raw, ia, ib, sp.tone, p, mono, isel)
+                                                        algo_viz.shell.emit_piece(mut v, "sp-${j}-a", raw, aa, ab, sp.tone, p, mono, asel)
                                                     } else {
                                                         algo_viz.shell.emit_piece(mut v, "sp-${j}", raw, a, b, sp.tone, p, mono, false)
                                                     }
@@ -125,7 +145,7 @@ pub fn editor_panel(s: algo_viz.State, mut v: ui.View<algo_viz.Msg>) {
                                             let caret_st = v.style(ui.Style { bg: .Some(p.brick) })
                                             v.row("caret", ui.Box { w: .Fill, h: .Fill, gap: 0.0, align: .Center }) { mut v =>
                                                 v.spacer("pad", .Fixed { pt: caret_x }, .Fixed { pt: 0.0 })
-                                                v.rect("bar", ui.Box { w: .Fixed { pt: 1.5 }, h: .Fixed { pt: 14.0 }, style: caret_st })
+                                                v.rect("bar", ui.Box { w: .Fixed { pt: 1.5 }, h: .Fixed { pt: EDITOR_CARET_H }, style: caret_st })
                                             }
                                         }
                                     }
@@ -157,6 +177,7 @@ pub fn editor_panel(s: algo_viz.State, mut v: ui.View<algo_viz.Msg>) {
                                     }
                                     .Up { .. } => .Send(algo_viz.Msg.EditorInput(.Up)),
                                     .Blur => .Send(algo_viz.Msg.EditorInput(.Blur)),
+                                    .Cancel => .Send(algo_viz.Msg.EditorInput(.Up)),
                                     _ => .Pass,
                                 }
                             }
@@ -166,4 +187,66 @@ pub fn editor_panel(s: algo_viz.State, mut v: ui.View<algo_viz.Msg>) {
             }
         }
     }
+}
+
+test "editor pointer mapping rounds and clamps" {
+    let (l0, c0) = algo_viz.shell.pointer_pos(-20.0, -50.0, 10.0, 2u64)
+    assert l0 == 0u64 && c0 == 0u64
+    let (l1, c1) = algo_viz.shell.pointer_pos(4.0, 0.0, 10.0, 2u64)
+    assert l1 == 0u64 && c1 == 0u64
+    let (l2, c2) = algo_viz.shell.pointer_pos(6.0, 14.0, 10.0, 2u64)
+    assert l2 == 0u64 && c2 == 1u64
+    let (l3, c3) = algo_viz.shell.pointer_pos(16.0, 20.0, 10.0, 2u64)
+    assert l3 == 0u64 && c3 == 2u64
+    let (l4, c4) = algo_viz.shell.pointer_pos(30.0, 21.0, 10.0, 2u64)
+    assert l4 == 1u64 && c4 == 3u64
+    let (l5, c5) = algo_viz.shell.pointer_pos(999.0, 210.0, 10.0, 2u64)
+    assert l5 == 2u64 && c5 == 100u64
+    let (l6, c6) = algo_viz.shell.pointer_pos(50.0, 25.0, 0.0, 5u64)
+    assert l6 == 1u64 && c6 == 0u64
+    let (l7, c7) = algo_viz.shell.pointer_pos(-20.0, 10.0, -2.0, 5u64)
+    assert l7 == 0u64 && c7 == 0u64
+}
+
+test "editor line selection and span splitting" {
+    let (s0, s1, end_sel) = algo_viz.shell.line_selection(5u64, 10u64, 12u64, 14u64)
+    assert s0 == 2u64 && s1 == 4u64 && !end_sel
+    let (c0, c1, cross) = algo_viz.shell.line_selection(3u64, 10u64, 11u64, 20u64)
+    assert c0 == 1u64 && c1 == 3u64 && cross
+    let (b0, b1, before) = algo_viz.shell.line_selection(3u64, 10u64, 0u64, 5u64)
+    assert b0 == 0u64 && b1 == 0u64 && !before
+    let (a0, a1, after) = algo_viz.shell.line_selection(3u64, 10u64, 20u64, 25u64)
+    assert a0 == 3u64 && a1 == 3u64 && !after
+    let (z0, z1, blank) = algo_viz.shell.line_selection(0u64, 5u64, 5u64, 6u64)
+    assert z0 == 0u64 && z1 == 0u64 && blank
+    let (n0, n1, newline) = algo_viz.shell.line_selection(3u64, 0u64, 3u64, 4u64)
+    assert n0 == 3u64 && n1 == 3u64 && newline
+    let pieces = algo_viz.shell.split_span(0u64, 10u64, 3u64, 7u64)
+    let (p0a, p0b, p0s) = pieces[0]
+    let (p1a, p1b, p1s) = pieces[1]
+    let (p2a, p2b, p2s) = pieces[2]
+    assert p0a == 0u64 && p0b == 3u64 && !p0s
+    assert p1a == 3u64 && p1b == 7u64 && p1s
+    assert p2a == 7u64 && p2b == 10u64 && !p2s
+    let before_pieces = algo_viz.shell.split_span(0u64, 2u64, 3u64, 7u64)
+    let (q0a, q0b, q0s) = before_pieces[0]
+    let (q1a, q1b, q1s) = before_pieces[1]
+    let (q2a, q2b, q2s) = before_pieces[2]
+    assert q0a == 0u64 && q0b == 2u64 && !q0s
+    assert q1a == 2u64 && q1b == 2u64 && q1s
+    assert q2a == 2u64 && q2b == 2u64 && !q2s
+    let after_pieces = algo_viz.shell.split_span(7u64, 9u64, 3u64, 5u64)
+    let (r0a, r0b, r0s) = after_pieces[0]
+    let (r1a, r1b, r1s) = after_pieces[1]
+    let (r2a, r2b, r2s) = after_pieces[2]
+    assert r0a == 7u64 && r0b == 7u64 && !r0s
+    assert r1a == 7u64 && r1b == 7u64 && r1s
+    assert r2a == 7u64 && r2b == 9u64 && !r2s
+    let inside_pieces = algo_viz.shell.split_span(4u64, 6u64, 3u64, 7u64)
+    let (t0a, t0b, t0s) = inside_pieces[0]
+    let (t1a, t1b, t1s) = inside_pieces[1]
+    let (t2a, t2b, t2s) = inside_pieces[2]
+    assert t0a == 4u64 && t0b == 4u64 && !t0s
+    assert t1a == 4u64 && t1b == 6u64 && t1s
+    assert t2a == 6u64 && t2b == 6u64 && !t2s
 }

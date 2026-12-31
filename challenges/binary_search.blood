@@ -14,7 +14,7 @@ const STARTER_JAVASCRIPT: str = r#"function binarySearch(a, target) {
   return -1;
 }"#
 
-const HARNESS_BLOOD: str = r#"fn check(mut passed: u64, n: u64, got: i64, want: i64) -> u64 needs { std.sys.Stdio } {
+const HARNESS_BLOOD: str = r#"fn __algo_viz_check(mut passed: u64, n: u64, got: i64, want: i64) -> u64 needs { std.sys.Stdio } {
     if got == want {
         std.sys.Stdio.eprintln("ok ${n}")
         passed + 1u64
@@ -28,10 +28,10 @@ pub fn main() -> u8 {
     provide { std.sys.Host } {
         let passed = 0u64
         let a: Vec<i64> = [1, 3, 5, 7, 9, 11, 13, 15]
-        passed = check(mut passed, 1u64, binary_search(a, 13), 6)
-        passed = check(mut passed, 2u64, binary_search(a, 1), 0)
-        passed = check(mut passed, 3u64, binary_search(a, 9), 4)
-        passed = check(mut passed, 4u64, binary_search(a, 16), -1)
+        passed = __algo_viz_check(mut passed, 1u64, binary_search(a, 13), 6)
+        passed = __algo_viz_check(mut passed, 2u64, binary_search(a, 1), 0)
+        passed = __algo_viz_check(mut passed, 3u64, binary_search(a, 9), 4)
+        passed = __algo_viz_check(mut passed, 4u64, binary_search(a, 16), -1)
         if passed == 4u64 {
             0u8
         } else {
@@ -43,7 +43,7 @@ pub fn main() -> u8 {
 const HARNESS_PYTHON: str = r#"import sys
 
 
-def _check(passed, n, got, want):
+def __algo_viz_check(passed, n, got, want):
     if got == want:
         print(f"ok {n}")
         return passed + 1
@@ -51,15 +51,15 @@ def _check(passed, n, got, want):
     return passed
 
 
-passed = 0
-a = [1, 3, 5, 7, 9, 11, 13, 15]
-passed = _check(passed, 1, binary_search(a, 13), 6)
-passed = _check(passed, 2, binary_search(a, 1), 0)
-passed = _check(passed, 3, binary_search(a, 9), 4)
-passed = _check(passed, 4, binary_search(a, 16), -1)
-sys.exit(0 if passed == 4 else 1)"#
+__algo_viz_passed = 0
+__algo_viz_a = [1, 3, 5, 7, 9, 11, 13, 15]
+__algo_viz_passed = __algo_viz_check(__algo_viz_passed, 1, binary_search(__algo_viz_a, 13), 6)
+__algo_viz_passed = __algo_viz_check(__algo_viz_passed, 2, binary_search(__algo_viz_a, 1), 0)
+__algo_viz_passed = __algo_viz_check(__algo_viz_passed, 3, binary_search(__algo_viz_a, 9), 4)
+__algo_viz_passed = __algo_viz_check(__algo_viz_passed, 4, binary_search(__algo_viz_a, 16), -1)
+sys.exit(0 if __algo_viz_passed == 4 else 1)"#
 
-const HARNESS_JAVASCRIPT: str = r#"function _check(passed, n, got, want) {
+const HARNESS_JAVASCRIPT: str = r#"function __algo_viz_check(passed, n, got, want) {
   if (got === want) {
     console.log(`ok ${n}`);
     return passed + 1;
@@ -68,13 +68,13 @@ const HARNESS_JAVASCRIPT: str = r#"function _check(passed, n, got, want) {
   return passed;
 }
 
-let passed = 0;
-const a = [1, 3, 5, 7, 9, 11, 13, 15];
-passed = _check(passed, 1, binarySearch(a, 13), 6);
-passed = _check(passed, 2, binarySearch(a, 1), 0);
-passed = _check(passed, 3, binarySearch(a, 9), 4);
-passed = _check(passed, 4, binarySearch(a, 16), -1);
-process.exit(passed === 4 ? 0 : 1);"#
+let __algo_viz_passed = 0;
+const __algo_viz_a = [1, 3, 5, 7, 9, 11, 13, 15];
+__algo_viz_passed = __algo_viz_check(__algo_viz_passed, 1, binarySearch(__algo_viz_a, 13), 6);
+__algo_viz_passed = __algo_viz_check(__algo_viz_passed, 2, binarySearch(__algo_viz_a, 1), 0);
+__algo_viz_passed = __algo_viz_check(__algo_viz_passed, 3, binarySearch(__algo_viz_a, 9), 4);
+__algo_viz_passed = __algo_viz_check(__algo_viz_passed, 4, binarySearch(__algo_viz_a, 16), -1);
+process.exit(__algo_viz_passed === 4 ? 0 : 1);"#
 
 pub fn starter(lang: algo_viz.algos.Lang) -> str {
     match lang {

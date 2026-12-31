@@ -298,6 +298,33 @@ test "challenge page transitions and drawer stays open" {
     assert !s.open
 }
 
+test "editor input routes to the current challenge and language slot" {
+    let s = algo_viz.State {}
+    let specs = algo_viz.challenges.all()
+    algo_viz.apply(mut s, algo_viz.Msg.Challenge(0u64))
+    algo_viz.apply(mut s, algo_viz.Msg.EditorInput(.Key(.Char { ch: 'a' }, ui.Mods { cmd: true })))
+    algo_viz.apply(mut s, algo_viz.Msg.EditorInput(.Text("zero blood")))
+    assert algo_viz.shell.current_editor_text(s) == "zero blood"
+    algo_viz.apply(mut s, algo_viz.Msg.SetLang(.Python))
+    assert algo_viz.shell.current_editor_text(s) == (specs[0u64].starter)(.Python)
+    algo_viz.apply(mut s, algo_viz.Msg.EditorInput(.Key(.Char { ch: 'a' }, ui.Mods { cmd: true })))
+    algo_viz.apply(mut s, algo_viz.Msg.EditorInput(.Text("zero python")))
+    assert algo_viz.shell.current_editor_text(s) == "zero python"
+    algo_viz.apply(mut s, algo_viz.Msg.Challenge(1u64))
+    assert algo_viz.shell.current_editor_text(s) == (specs[1u64].starter)(.Python)
+    algo_viz.apply(mut s, algo_viz.Msg.SetLang(.Blood))
+    assert algo_viz.shell.current_editor_text(s) == (specs[1u64].starter)(.Blood)
+    algo_viz.apply(mut s, algo_viz.Msg.EditorInput(.Key(.Char { ch: 'a' }, ui.Mods { cmd: true })))
+    algo_viz.apply(mut s, algo_viz.Msg.EditorInput(.Text("one blood")))
+    assert algo_viz.shell.current_editor_text(s) == "one blood"
+    algo_viz.apply(mut s, algo_viz.Msg.Challenge(0u64))
+    assert algo_viz.shell.current_editor_text(s) == "zero blood"
+    algo_viz.apply(mut s, algo_viz.Msg.SetLang(.Python))
+    assert algo_viz.shell.current_editor_text(s) == "zero python"
+    algo_viz.apply(mut s, algo_viz.Msg.Challenge(1u64))
+    assert algo_viz.shell.current_editor_text(s) == (specs[1u64].starter)(.Python)
+}
+
 test "select restarts a paused run" {
     let s = State {}
     apply(mut s, Msg.TogglePlay)

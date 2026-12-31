@@ -27,7 +27,8 @@ pub fn extension_for(l: algo_viz.algos.Lang) -> str {
 pub fn args_for(l: algo_viz.algos.Lang, path: str) -> Vec<str> {
     match l {
         algo_viz.algos.Lang.Blood => ["run", "--dev", path.clone()]
-        _ => [path.clone()]
+        algo_viz.algos.Lang.Python => [path.clone()]
+        algo_viz.algos.Lang.JavaScript => [path.clone()]
     }
 }
 
@@ -167,6 +168,36 @@ test "python runner reports a timeout as a timeout error" {
     }
 }
 
+test "run code removes its temp file" {
+    provide { std.sys.SystemProcess, std.sys.SystemFs } {
+        let ran = run_code(.Python, "print(__file__)\n", "")
+        assert ran.outcome is .Passed
+        let path = ran.output.trim()
+        assert path.starts_with("/tmp/algo_viz_challenge_")
+        assert path.ends_with(".py")
+        let still_there = std.sys.Fs.exists(path)?
+        assert !still_there
+    }
+}
+
+test "run current ignores states without a ready editor" {
+    provide { std.sys.SystemProcess, std.sys.SystemFs } {
+        let fresh = algo_viz.State {}
+        run_current(mut fresh)
+        assert fresh.outcome is .NotRun && fresh.output == ""
+        let no_slots = algo_viz.State {}
+        algo_viz.apply(mut no_slots, algo_viz.Msg.Challenge(0u64))
+        no_slots.editors.clear()
+        run_current(mut no_slots)
+        assert no_slots.outcome is .NotRun && no_slots.output == ""
+        let none_slot = algo_viz.State {}
+        algo_viz.apply(mut none_slot, algo_viz.Msg.Challenge(0u64))
+        none_slot.editors[0u64] = .None
+        run_current(mut none_slot)
+        assert none_slot.outcome is .NotRun && none_slot.output == ""
+    }
+}
+
 const REF_BUBBLE_BLOOD: str = r#"pub fn bubble_sort(mut a: [i64]) {
     let n = a.len()
     for i in 0..n {
@@ -235,7 +266,7 @@ const REF_BINARY_JS: str = r#"function binarySearch(a, target) {
   return -1;
 }"#
 
-fn run_solution(challenge: u64, lang: algo_viz.algos.Lang, reference: str) -> algo_viz.State
+priv fn run_solution(challenge: u64, lang: algo_viz.algos.Lang, reference: str) -> algo_viz.State
     needs { std.sys.Process, std.sys.Fs } {
     let s = algo_viz.State {}
     algo_viz.apply(mut s, algo_viz.Msg.Challenge(challenge))

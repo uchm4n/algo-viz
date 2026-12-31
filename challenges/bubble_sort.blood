@@ -13,7 +13,7 @@ const STARTER_JAVASCRIPT: str = r#"function bubbleSort(a) {
   return a;
 }"#
 
-const HARNESS_BLOOD: str = r#"fn fmt(a: [i64]) -> str {
+const HARNESS_BLOOD: str = r#"fn __algo_viz_fmt(a: [i64]) -> str {
     let out = "["
     for i in 0..a.len() {
         if i > 0u64 {
@@ -25,7 +25,7 @@ const HARNESS_BLOOD: str = r#"fn fmt(a: [i64]) -> str {
     out
 }
 
-fn check(mut passed: u64, n: u64, got: [i64], want: [i64]) -> u64 needs { std.sys.Stdio } {
+fn __algo_viz_check(mut passed: u64, n: u64, got: [i64], want: [i64]) -> u64 needs { std.sys.Stdio } {
     let same = got.len() == want.len()
     if same {
         for i in 0..got.len() {
@@ -38,7 +38,7 @@ fn check(mut passed: u64, n: u64, got: [i64], want: [i64]) -> u64 needs { std.sy
         std.sys.Stdio.eprintln("ok ${n}")
         passed + 1u64
     } else {
-        std.sys.Stdio.eprintln("FAIL ${n}: expected ${fmt(want)}, got ${fmt(got)}")
+        std.sys.Stdio.eprintln("FAIL ${n}: expected ${__algo_viz_fmt(want)}, got ${__algo_viz_fmt(got)}")
         passed
     }
 }
@@ -49,19 +49,19 @@ pub fn main() -> u8 {
         let a1: Vec<i64> = [7, 3, 9, 1, 5, 8, 2, 6]
         bubble_sort(mut a1)
         let w1: Vec<i64> = [1, 2, 3, 5, 6, 7, 8, 9]
-        passed = check(mut passed, 1u64, a1, w1)
+        passed = __algo_viz_check(mut passed, 1u64, a1, w1)
         let a2: Vec<i64> = [3, 1, 2]
         bubble_sort(mut a2)
         let w2: Vec<i64> = [1, 2, 3]
-        passed = check(mut passed, 2u64, a2, w2)
+        passed = __algo_viz_check(mut passed, 2u64, a2, w2)
         let a3: Vec<i64> = [1, 2, 3]
         bubble_sort(mut a3)
         let w3: Vec<i64> = [1, 2, 3]
-        passed = check(mut passed, 3u64, a3, w3)
+        passed = __algo_viz_check(mut passed, 3u64, a3, w3)
         let a4: Vec<i64> = [2, 2, 1]
         bubble_sort(mut a4)
         let w4: Vec<i64> = [1, 2, 2]
-        passed = check(mut passed, 4u64, a4, w4)
+        passed = __algo_viz_check(mut passed, 4u64, a4, w4)
         if passed == 4u64 {
             0u8
         } else {
@@ -73,7 +73,7 @@ pub fn main() -> u8 {
 const HARNESS_PYTHON: str = r#"import sys
 
 
-def _check(passed, n, got, want):
+def __algo_viz_check(passed, n, got, want):
     if got == want:
         print(f"ok {n}")
         return passed + 1
@@ -81,15 +81,15 @@ def _check(passed, n, got, want):
     return passed
 
 
-passed = 0
-passed = _check(passed, 1, bubble_sort([7, 3, 9, 1, 5, 8, 2, 6]), [1, 2, 3, 5, 6, 7, 8, 9])
-passed = _check(passed, 2, bubble_sort([3, 1, 2]), [1, 2, 3])
-passed = _check(passed, 3, bubble_sort([1, 2, 3]), [1, 2, 3])
-passed = _check(passed, 4, bubble_sort([2, 2, 1]), [1, 2, 2])
-sys.exit(0 if passed == 4 else 1)"#
+__algo_viz_passed = 0
+__algo_viz_passed = __algo_viz_check(__algo_viz_passed, 1, bubble_sort([7, 3, 9, 1, 5, 8, 2, 6]), [1, 2, 3, 5, 6, 7, 8, 9])
+__algo_viz_passed = __algo_viz_check(__algo_viz_passed, 2, bubble_sort([3, 1, 2]), [1, 2, 3])
+__algo_viz_passed = __algo_viz_check(__algo_viz_passed, 3, bubble_sort([1, 2, 3]), [1, 2, 3])
+__algo_viz_passed = __algo_viz_check(__algo_viz_passed, 4, bubble_sort([2, 2, 1]), [1, 2, 2])
+sys.exit(0 if __algo_viz_passed == 4 else 1)"#
 
-const HARNESS_JAVASCRIPT: str = r#"function _check(passed, n, got, want) {
-  const same = got.length === want.length && got.every((v, i) => v === want[i]);
+const HARNESS_JAVASCRIPT: str = r#"function __algo_viz_check(passed, n, got, want) {
+  const same = Array.isArray(got) && got.length === want.length && got.every((v, i) => v === want[i]);
   if (same) {
     console.log(`ok ${n}`);
     return passed + 1;
@@ -98,12 +98,12 @@ const HARNESS_JAVASCRIPT: str = r#"function _check(passed, n, got, want) {
   return passed;
 }
 
-let passed = 0;
-passed = _check(passed, 1, bubbleSort([7, 3, 9, 1, 5, 8, 2, 6]), [1, 2, 3, 5, 6, 7, 8, 9]);
-passed = _check(passed, 2, bubbleSort([3, 1, 2]), [1, 2, 3]);
-passed = _check(passed, 3, bubbleSort([1, 2, 3]), [1, 2, 3]);
-passed = _check(passed, 4, bubbleSort([2, 2, 1]), [1, 2, 2]);
-process.exit(passed === 4 ? 0 : 1);"#
+let __algo_viz_passed = 0;
+__algo_viz_passed = __algo_viz_check(__algo_viz_passed, 1, bubbleSort([7, 3, 9, 1, 5, 8, 2, 6]), [1, 2, 3, 5, 6, 7, 8, 9]);
+__algo_viz_passed = __algo_viz_check(__algo_viz_passed, 2, bubbleSort([3, 1, 2]), [1, 2, 3]);
+__algo_viz_passed = __algo_viz_check(__algo_viz_passed, 3, bubbleSort([1, 2, 3]), [1, 2, 3]);
+__algo_viz_passed = __algo_viz_check(__algo_viz_passed, 4, bubbleSort([2, 2, 1]), [1, 2, 2]);
+process.exit(__algo_viz_passed === 4 ? 0 : 1);"#
 
 pub fn starter(lang: algo_viz.algos.Lang) -> str {
     match lang {

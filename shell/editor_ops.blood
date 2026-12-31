@@ -24,8 +24,9 @@ pub fn slot_index(challenge: u64, l: algo_viz.algos.Lang) -> u64 {
 
 pub fn comment_prefix(l: algo_viz.algos.Lang) -> str {
     match l {
+        algo_viz.algos.Lang.Blood => "//"
         algo_viz.algos.Lang.Python => "#"
-        _ => "//"
+        algo_viz.algos.Lang.JavaScript => "//"
     }
 }
 
@@ -253,8 +254,8 @@ pub fn editor_input_host(mut s: algo_viz.State, move input: EditorInput) needs {
             } else {
                 let text = selected_text(s)
                 if text.len() > 0u64 {
-                    let _ = ui.engine.host_clipboard_write(s.host, text)
-                    if ch == 120u32 { editor_input(mut s, .DeleteSelection) }
+                    let written = ui.engine.host_clipboard_write(s.host, text)
+                    if ch == 120u32 && written { editor_input(mut s, .DeleteSelection) }
                 }
             }
         }
@@ -404,5 +405,183 @@ test "clipboard host wrapper delegates normal input" {
         editor_input_host(mut s, .Key(.Char { ch: 'c' }, ui.Mods { cmd: true }))
         editor_input_host(mut s, .Key(.Char { ch: 'v' }, ui.Mods { cmd: true }))
         assert current_editor_text(s) == "xy"
+        editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+        editor_input_host(mut s, .Key(.Char { ch: 'x' }, ui.Mods { cmd: true }))
+        assert current_editor_text(s) == "xy"
     }
+}
+
+test "editor motions move extend and jump" {
+    let s = algo_viz.State {}
+    algo_viz.apply(mut s, algo_viz.Msg.Challenge(0u64))
+    // Left / Right on non-empty text
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("abc"))
+    editor_input(mut s, .Down { line: 0u64, col: 2u64, shift: false })
+    editor_input(mut s, .Up)
+    editor_input(mut s, .Key(.Left, ui.Mods {}))
+    editor_input(mut s, .Text("X"))
+    assert current_editor_text(s) == "aXbc"
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("abc"))
+    editor_input(mut s, .Down { line: 0u64, col: 1u64, shift: false })
+    editor_input(mut s, .Up)
+    editor_input(mut s, .Key(.Right, ui.Mods {}))
+    editor_input(mut s, .Text("X"))
+    assert current_editor_text(s) == "abXc"
+    // Up / Down keep the column and clamp on shorter lines
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("abc\ndef"))
+    editor_input(mut s, .Down { line: 0u64, col: 2u64, shift: false })
+    editor_input(mut s, .Up)
+    editor_input(mut s, .Key(.Down, ui.Mods {}))
+    editor_input(mut s, .Text("X"))
+    assert current_editor_text(s) == "abc\ndeXf"
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("abc\ndef"))
+    editor_input(mut s, .Down { line: 1u64, col: 2u64, shift: false })
+    editor_input(mut s, .Up)
+    editor_input(mut s, .Key(.Up, ui.Mods {}))
+    editor_input(mut s, .Text("X"))
+    assert current_editor_text(s) == "abXc\ndef"
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("abc\nx\nabc"))
+    editor_input(mut s, .Down { line: 2u64, col: 2u64, shift: false })
+    editor_input(mut s, .Up)
+    editor_input(mut s, .Key(.Up, ui.Mods {}))
+    editor_input(mut s, .Text("X"))
+    assert current_editor_text(s) == "abc\nxX\nabc"
+    // Home / End
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("abc\ndef"))
+    editor_input(mut s, .Down { line: 1u64, col: 2u64, shift: false })
+    editor_input(mut s, .Up)
+    editor_input(mut s, .Key(.Home, ui.Mods {}))
+    editor_input(mut s, .Text("X"))
+    assert current_editor_text(s) == "abc\nXdef"
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("abc\ndef"))
+    editor_input(mut s, .Down { line: 0u64, col: 1u64, shift: false })
+    editor_input(mut s, .Up)
+    editor_input(mut s, .Key(.End, ui.Mods {}))
+    editor_input(mut s, .Text("X"))
+    assert current_editor_text(s) == "abcX\ndef"
+    // Cmd/Ctrl line and doc jumps
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("abc\ndef"))
+    editor_input(mut s, .Down { line: 1u64, col: 2u64, shift: false })
+    editor_input(mut s, .Up)
+    editor_input(mut s, .Key(.Left, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("X"))
+    assert current_editor_text(s) == "abc\nXdef"
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("abc\ndef"))
+    editor_input(mut s, .Down { line: 1u64, col: 0u64, shift: false })
+    editor_input(mut s, .Up)
+    editor_input(mut s, .Key(.Right, ui.Mods { ctrl: true }))
+    editor_input(mut s, .Text("X"))
+    assert current_editor_text(s) == "abc\ndefX"
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("abc\ndef"))
+    editor_input(mut s, .Key(.Up, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("X"))
+    assert current_editor_text(s) == "Xabc\ndef"
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("abc\ndef"))
+    editor_input(mut s, .Down { line: 0u64, col: 0u64, shift: false })
+    editor_input(mut s, .Up)
+    editor_input(mut s, .Key(.Down, ui.Mods { ctrl: true }))
+    editor_input(mut s, .Text("X"))
+    assert current_editor_text(s) == "abc\ndefX"
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("abc\ndef"))
+    editor_input(mut s, .Key(.Home, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("X"))
+    assert current_editor_text(s) == "Xabc\ndef"
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("abc\ndef"))
+    editor_input(mut s, .Down { line: 0u64, col: 0u64, shift: false })
+    editor_input(mut s, .Up)
+    editor_input(mut s, .Key(.End, ui.Mods { ctrl: true }))
+    editor_input(mut s, .Text("X"))
+    assert current_editor_text(s) == "abc\ndefX"
+    // Shift-extend selection
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("abc\ndef"))
+    editor_input(mut s, .Down { line: 0u64, col: 1u64, shift: false })
+    editor_input(mut s, .Up)
+    editor_input(mut s, .Key(.Right, ui.Mods { shift: true }))
+    assert selected_text(s) == "b"
+    editor_input(mut s, .Key(.Right, ui.Mods { shift: true }))
+    assert selected_text(s) == "bc"
+    editor_input(mut s, .Key(.Left, ui.Mods { shift: true }))
+    assert selected_text(s) == "b"
+    editor_input(mut s, .Key(.Left, ui.Mods { shift: true }))
+    assert selected_text(s) == ""
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("abc\ndef"))
+    editor_input(mut s, .Down { line: 1u64, col: 2u64, shift: false })
+    editor_input(mut s, .Up)
+    editor_input(mut s, .Key(.Home, ui.Mods { shift: true }))
+    assert selected_text(s) == "de"
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("abc\ndef"))
+    editor_input(mut s, .Down { line: 1u64, col: 0u64, shift: false })
+    editor_input(mut s, .Up)
+    editor_input(mut s, .Key(.End, ui.Mods { shift: true }))
+    assert selected_text(s) == "def"
+    // Shift+Down / Shift+Up selection
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("abc\ndef\nghi"))
+    editor_input(mut s, .Down { line: 0u64, col: 1u64, shift: false })
+    editor_input(mut s, .Up)
+    editor_input(mut s, .Key(.Down, ui.Mods { shift: true }))
+    assert selected_text(s) == "bc\nd"
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("abc\ndef\nghi"))
+    editor_input(mut s, .Down { line: 1u64, col: 1u64, shift: false })
+    editor_input(mut s, .Up)
+    editor_input(mut s, .Key(.Up, ui.Mods { shift: true }))
+    assert selected_text(s) == "bc\nd"
+}
+
+test "editor option word movement and deletion" {
+    let s = algo_viz.State {}
+    algo_viz.apply(mut s, algo_viz.Msg.Challenge(0u64))
+    // Option/Alt word movement
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("one two"))
+    editor_input(mut s, .Down { line: 0u64, col: 0u64, shift: false })
+    editor_input(mut s, .Up)
+    editor_input(mut s, .Key(.Right, ui.Mods { opt: true }))
+    editor_input(mut s, .Text("X"))
+    assert current_editor_text(s) == "oneX two"
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("one two"))
+    editor_input(mut s, .Key(.Left, ui.Mods { opt: true }))
+    editor_input(mut s, .Text("X"))
+    assert current_editor_text(s) == "one Xtwo"
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("one two"))
+    editor_input(mut s, .Down { line: 0u64, col: 0u64, shift: false })
+    editor_input(mut s, .Up)
+    editor_input(mut s, .Key(.Right, ui.Mods { opt: true, shift: true }))
+    assert selected_text(s) == "one"
+    editor_input(mut s, .Key(.Right, ui.Mods { opt: true, shift: true }))
+    assert selected_text(s) == "one two"
+    // Option/Alt word deletion
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("one two three"))
+    editor_input(mut s, .Key(.Backspace, ui.Mods { opt: true }))
+    assert current_editor_text(s) == "one two "
+    editor_input(mut s, .Key(.Backspace, ui.Mods { opt: true }))
+    assert current_editor_text(s) == "one "
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("one two"))
+    editor_input(mut s, .Down { line: 0u64, col: 0u64, shift: false })
+    editor_input(mut s, .Up)
+    editor_input(mut s, .Key(.Delete, ui.Mods { opt: true }))
+    assert current_editor_text(s) == " two"
+    editor_input(mut s, .Key(.Delete, ui.Mods { opt: true }))
+    assert current_editor_text(s) == ""
 }

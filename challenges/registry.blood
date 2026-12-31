@@ -29,6 +29,7 @@ test "challenge registry exposes two challenges" {
     assert cs.len() == 2u64
     assert cs[0].title == "Bubble Sort"
     assert cs[1].title == "Binary Search"
+    assert cs[0].prompt != cs[1].prompt
     for i in 0..cs.len() {
         assert cs[i].prompt.len() > 0u64
         let b = (cs[i].starter)(.Blood)
