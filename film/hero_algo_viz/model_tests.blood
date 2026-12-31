@@ -1,0 +1,143 @@
+namespace bloodshot.hero_algo_viz
+
+test "palette matches app light theme" {
+    let p = palette()
+    assert p.bg == ui.Color.from_rgb(0xF7F3EEu32, 1.0)
+    assert p.surface == ui.Color.from_rgb(0xFFFFFFu32, 1.0)
+    assert p.ink == ui.Color.from_rgb(0x2B2320u32, 1.0)
+    assert p.muted == ui.Color.from_rgb(0x7A6A60u32, 1.0)
+    assert p.line == ui.Color.from_rgb(0xE3D8CCu32, 1.0)
+    assert p.brick == ui.Color.from_rgb(0xB23A2Bu32, 1.0)
+    assert p.brick_deep == ui.Color.from_rgb(0x7A241Cu32, 1.0)
+    assert p.brick_soft == ui.Color.from_rgb(0xEAC9C1u32, 1.0)
+    assert p.ochre == ui.Color.from_rgb(0xC98A3Cu32, 1.0)
+    assert p.olive == ui.Color.from_rgb(0x5B7A4Fu32, 1.0)
+    assert p.wall == ui.Color.from_rgb(0xD9CEC2u32, 1.0)
+    assert p.tile == ui.Color.from_rgb(0xF1EAE2u32, 1.0)
+    assert p.on_brick == ui.Color.from_rgb(0xFFFFFFu32, 1.0)
+    let lin = hex_linear(0xF7F3EEu32)
+    assert lin.x > lin.y && lin.y > lin.z
+    assert lin.x > 0.92 && lin.x < 0.94
+}
+
+test "all five models keep app values" {
+    assert algo_steps(0u64) == 30u64
+    assert algo_steps(1u64) == 4u64
+    assert algo_steps(2u64) > 20u64
+    assert algo_steps(3u64) > 20u64
+    assert algo_steps(4u64) > 20u64
+    let bfs = bfs_frame(bfs_steps() - 1u64)
+    assert bfs.done && bfs.found && bfs.distance == 16u64 && bfs.path_len == 17u64
+    for a in 0..5u64 {
+        assert algo_code(a).len() > 0u64
+        assert algo_caption(a, 0u64).len() > 0u64
+        assert algo_title(a).len() > 0u64 && algo_summary(a).len() > 0u64
+    }
+    assert algo_title(4u64) == "Dijkstra"
+}
+
+test "dijkstra finds the cheapest path" {
+    let s = dijk_steps()
+    let last = dijk_frame(s - 1u64)
+    assert last.done && last.found && last.target_cost == 25u64
+    let found = dijk_frame(s - 2u64)
+    assert found.found && !found.done
+    let settled = 0u64
+    for i in 0..48u64 {
+        if found.cells[i] == DIJK_SETTLED || found.cells[i] == DIJK_CURRENT { settled += 1u64 }
+    }
+    assert settled == 27u64
+    let path = dijk_path()
+    assert path[0] == 0u64 && path[path.len() - 1u64] == 47u64
+    let sum = 0u64
+    for i in 1..path.len() {
+        let a = path[i - 1u64]
+        let b = path[i]
+        let dr = if a / 8u64 > b / 8u64 { a / 8u64 - b / 8u64 } else { b / 8u64 - a / 8u64 }
+        let dc = if a % 8u64 > b % 8u64 { a % 8u64 - b % 8u64 } else { b % 8u64 - a % 8u64 }
+        assert dr + dc == 1u64
+        sum += dijk_weight(b).to_u64()
+    }
+    assert sum == 25u64
+}
+
+test "tour and dijkstra clocks hit their boundaries" {
+    assert beat_ns(5u64) == T_BINARY_NS
+    assert beat_ns(26u64) == T_PLAY_NS
+    assert beat_ns(56u64) == T_END_NS
+    assert beat_ns(60u64) == T_DURATION_NS
+    assert tour_step(0u64, 0u64) == 0u64
+    assert tour_step(0u64, 300_000_000u64) == 0u64
+    assert tour_step(0u64, 2_400_000_000u64) == 29u64
+    assert tour_step(0u64, 2_499_000_000u64) == 29u64
+    assert tour_step(1u64, 2_600_000_000u64) == 0u64
+    assert tour_step(1u64, 4_200_000_000u64) == 3u64
+    assert tour_step(4u64, 12_900_000_000u64) == 0u64
+    let s = dijk_steps()
+    assert dijk_step_ns(0u64) == T_SOLVE_NS
+    assert dijk_step_ns(s - 2u64) == T_FOUND_NS
+    assert dijk_step_at(T_SOLVE_NS) == 0u64
+    assert dijk_step_at(T_FOUND_NS) == s - 2u64
+    assert dijk_step_at(T_FOUND_NS + 1u64) == s - 1u64
+    assert dijk_step_ns(s / 2u64) > T_SOLVE_NS && dijk_step_ns(s / 2u64) < T_FOUND_NS
+}
+
+test "dijkstra changes are ordered and reveal the path" {
+    let ev = dijk_changes()
+    assert ev.len() > 0u64
+    let last = 0u64
+    for i in 0..ev.len() {
+        assert ev[i].at_ns >= last
+        assert ev[i].cell < 48u64
+        assert ev[i].state <= 5u8
+        last = ev[i].at_ns
+    }
+    let path = dijk_path()
+    let path_ev = 0u64
+    for i in 0..ev.len() {
+        if ev[i].state == DIJK_PATH && ev[i].at_ns >= T_FOUND_NS { path_ev += 1u64 }
+    }
+    assert path_ev == path.len()
+}
+
+test "blood tokenizer covers every character" {
+    for a in 0..5u64 {
+        let code = algo_code(a)
+        let toks = tokenize_blood(code)
+        assert toks.len() > 0u64
+        let pos = 0u64
+        let keyword = false
+        for i in 0..toks.len() {
+            let t = toks[i]
+            assert t.text.len() > 0u64
+            assert code[pos..pos + t.text.len()] == t.text
+            pos += t.text.len()
+            if t.ink is .Keyword { keyword = true }
+        }
+        assert pos == code.len()
+        assert keyword
+    }
+}
+
+test "app maze rect sits inside the frame" {
+    let r = app_maze_rect(0u64)
+    assert r.x >= 0.0 && r.y >= 0.0
+    assert r.x + r.w <= 960.0 && r.y + r.h <= 540.0
+    assert r.w > 150.0 && r.h > 110.0
+}
+
+test "app layer shifts left for the explanation card" {
+    let base = app_maze_rect(0u64)
+    let shifted = app_maze_rect(T_PLAY_NS)
+    assert shifted.x < base.x
+    assert shifted.w < base.w
+    assert shifted.x >= 0.0 && shifted.y >= 0.0
+    assert shifted.x + shifted.w <= 960.0 && shifted.y + shifted.h <= 540.0
+    assert shifted.w > 120.0 && shifted.h > 90.0
+}
+
+test "visible code fits the code box" {
+    for a in 0..5u64 {
+        assert code_fits_box(algo_code(a))
+    }
+}

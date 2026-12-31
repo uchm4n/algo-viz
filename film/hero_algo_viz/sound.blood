@@ -1,0 +1,121 @@
+namespace bloodshot.hero_algo_viz
+
+priv fn sec(ns: u64) -> f64 {
+    ns.to_f64() / 1_000_000_000.0
+}
+
+/// Synthesize the full 30 s soundtrack once to `wav_path` and return an AudioClip for it.
+pub fn soundtrack(wav_path: str) -> bloodshot.AudioClip needs { std.sys.Fs } fails { bloodshot.Error } {
+    let tr = audio.sfx.Track.new(T_DURATION_NS, 48000u32)
+    let scale: [f64; 7] = [293.66, 349.23, 392.0, 440.0, 523.25, 587.33, 698.46]
+
+    // ---- Score: sparse D-minor pentatonic glass chimes on the 120 BPM grid (0–28 s).
+    let pattern: [i64; 16] = [0, -1, 2, 4, -1, 3, 2, -1, 0, -1, 4, 5, -1, 3, 2, 1]
+    let beat = 0u64
+    while beat < 56u64 {
+        let deg = pattern[beat % 16u64]
+        if deg >= 0 {
+            let at = beat_ns(beat)
+            let g: f64 = if at < T_PLAY_NS { 0.070 } else if at < T_EXIT_NS { 0.092 } else { 0.078 }
+            let pan = ((beat % 5u64).to_f64() - 2.0) * 0.16
+            tr.chime(at, scale[deg.to_u64()], 560.0, 0.075, pan.to_f32(), g)
+        }
+        beat += 1u64
+    }
+    // Soft low pulse from the dive to the exit.
+    let pb = 28u64
+    while pb <= 54u64 {
+        if pb % 2u64 == 0u64 {
+            tr.tap(beat_ns(pb), 73.42, 0.92, 190.0, 0.03, 0.0, 0.11)
+        }
+        pb += 1u64
+    }
+
+    // ---- UI clicks: drawer selections and the Play click.
+    tr.mouse_click(T_BINARY_NS, -0.20, 0.15)
+    tr.mouse_click(T_QUICK_NS, -0.20, 0.15)
+    tr.mouse_click(T_BFS_NS, -0.20, 0.15)
+    tr.mouse_click(T_DIJKSTRA_NS, -0.20, 0.15)
+    tr.mouse_click(T_PLAY_NS, -0.12, 0.20)
+    tr.add_harmonic_tick(sec(T_PLAY_NS), 660.0, 0.0, -10.0)
+
+    // ---- Typing ticks on each revealed code line (10.15–11.75 s).
+    let line = 0u64
+    while line < 23u64 {
+        let at = 10_150_000_000u64 + (1_600_000_000u64 * line) / 23u64
+        let g: f64 = if line % 3u64 == 0u64 { 0.080 } else { 0.062 }
+        tr.key_tick(at, -0.38, g)
+        line += 1u64
+    }
+
+    // ---- Explanation card whoosh (10.6 s).
+    tr.whoosh(10_600_000_000u64, 380.0, 260.0, 900.0, -0.10, 0.45, audio.sfx.FoleyLevel.Bed)
+
+    // ---- Play click payoff: riser, impact, dive whoosh.
+    tr.add_anticipation_riser(sec(T_PLAY_NS), 0.30, -16.0)
+    tr.add_cinema_impact(sec(T_PLAY_NS), 1.0, -12.0)
+    tr.whoosh(T_PLAY_NS, 1600.0, 420.0, 1900.0, -0.35, 0.35, audio.sfx.FoleyLevel.Tactile)
+
+    // ---- Dijkstra step ticks in the 3D maze (pitch rises with cost, pan follows column).
+    let steps = dijk_steps()
+    let k = 0u64
+    while k + 2u64 <= steps {
+        let at = dijk_step_ns(k)
+        let f = dijk_frame(k)
+        let col = f.current % DIJK_COLS
+        let pan = (col.to_f64() / 7.0 - 0.5) * 0.7
+        let deg = f.cost % 7u64
+        let g: f64 = if f.relaxed > 0u64 { 0.074 } else { 0.058 }
+        tr.tap(at, scale[deg], 0.98, 46.0, 0.05, pan.to_f32(), g)
+        k += 1u64
+    }
+
+    // ---- Path reveal chime (24.5–25.3 s): ascending D-minor pentatonic glint.
+    let path = dijk_path()
+    let plen = path.len()
+    let path_notes: [f64; 13] = [587.33, 698.46, 783.99, 880.0, 1046.5, 1174.66, 1396.91, 1567.98, 1760.0, 2093.0, 2349.32, 2793.83, 3135.96]
+    let pi = 0u64
+    while pi < plen && pi < 13u64 {
+        let at = dijk_path_ns(pi, plen)
+        let col = path[pi] % DIJK_COLS
+        let pan = (col.to_f64() / 7.0 - 0.5) * 0.8
+        tr.chime(at, path_notes[pi], 420.0, 0.06, pan.to_f32(), 0.055)
+        pi += 1u64
+    }
+
+    // ---- Exit whoosh and final chord.
+    tr.whoosh(T_EXIT_NS, 2000.0, 900.0, 180.0, -0.25, 0.25, audio.sfx.FoleyLevel.Tactile)
+    let chord: [f64; 5] = [293.66, 440.0, 587.33, 698.46, 880.0]
+    let ci = 0u64
+    while ci < 5u64 {
+        let at = T_END_NS + ci * 20_000_000u64
+        let pan = (ci.to_f64() - 2.0) * 0.22
+        tr.chime(at, chord[ci], 1900.0, 0.075, pan.to_f32(), 0.095)
+        ci += 1u64
+    }
+    tr.chime(T_END_NS + 90_000_000u64, 1174.66, 1500.0, 0.06, 0.15, 0.055)
+
+    // Smooth 0.5 s fade-in and ~0.5 s fade-out so the clip edges are clean.
+    let frames = tr.frames()
+    let fin = audio.ns_to_frame(500_000_000u64, 48000u32)
+    let fout = audio.ns_to_frame(29_500_000_000u64, 48000u32)
+    let fi = 0u64
+    while fi < fin && fi < frames {
+        let u = fi.to_f64() / fin.to_f64()
+        let g = (0.5 - 0.5 * std.f64.cos(std.f64.PI * u)).to_f32()
+        tr.samples[fi * 2u64] = tr.samples[fi * 2u64] * g
+        tr.samples[fi * 2u64 + 1u64] = tr.samples[fi * 2u64 + 1u64] * g
+        fi += 1u64
+    }
+    let fo = fout
+    while fo < frames {
+        let u = (fo - fout).to_f64() / (frames - fout).to_f64()
+        let g = (0.5 + 0.5 * std.f64.cos(std.f64.PI * u)).to_f32()
+        tr.samples[fo * 2u64] = tr.samples[fo * 2u64] * g
+        tr.samples[fo * 2u64 + 1u64] = tr.samples[fo * 2u64 + 1u64] * g
+        fo += 1u64
+    }
+    let buf = tr.master_clean(-16.5, -1.6)
+    bloodshot.write_wav_i16(wav_path, buf)?
+    bloodshot.AudioClip.single(wav_path)
+}

@@ -1,0 +1,842 @@
+namespace bloodshot.hero_algo_viz
+
+// ---------------------------------------------------------------- Bubble Sort
+
+pub const BUBBLE_INPUT: [i64; 8] = [7, 3, 9, 1, 5, 8, 2, 6]
+
+pub struct BubbleFrame {
+    pub values: [i64; 8]
+    pub a: i64 = -1
+    pub b: i64 = -1
+    pub left: i64 = 0
+    pub right: i64 = 0
+    pub swapped: bool = false
+    pub sorted_from: u64 = 8u64
+    pub done: bool = false
+}
+
+pub fn bubble_steps() -> u64 { 30u64 }
+
+priv fn bubble_compute(step: u64) -> BubbleFrame {
+    let values: [i64; 8] = BUBBLE_INPUT
+    if step == 0u64 {
+        return BubbleFrame { values, a: -1, b: -1, left: 0, right: 0, swapped: false, sorted_from: 8u64, done: false }
+    }
+    if step >= 29u64 {
+        for pass in 0..7u64 {
+            let count = 7u64 - pass
+            for j in 0..count {
+                if values[j] > values[j + 1u64] {
+                    let t = values[j]
+                    values[j] = values[j + 1u64]
+                    values[j + 1u64] = t
+                }
+            }
+        }
+        return BubbleFrame { values, a: -1, b: -1, left: 0, right: 0, swapped: false, sorted_from: 0u64, done: true }
+    }
+    let seen = 0u64
+    for pass in 0..7u64 {
+        let sorted_from = 7u64 - pass
+        let count = 7u64 - pass
+        for j in 0..count {
+            let left = values[j]
+            let right = values[j + 1u64]
+            let swapped = false
+            if left > right {
+                values[j] = right
+                values[j + 1u64] = left
+                swapped = true
+            }
+            seen += 1u64
+            if seen == step {
+                return BubbleFrame {
+                    values
+                    a: j.to_i64()
+                    b: (j + 1u64).to_i64()
+                    left
+                    right
+                    swapped
+                    sorted_from
+                    done: false
+                }
+            }
+        }
+    }
+    BubbleFrame { values, a: -1, b: -1, left: 0, right: 0, swapped: false, sorted_from: 0u64, done: true }
+}
+
+pub fn bubble_frame(step: u64) -> BubbleFrame {
+    let last = bubble_steps() - 1u64
+    let i = if step > last { last } else { step }
+    bubble_compute(i)
+}
+
+pub fn bubble_caption(step: u64) -> str {
+    let f = bubble_frame(step)
+    if step == 0u64 {
+        "Start: compare each adjacent pair and swap when the left is larger."
+    } else if f.done {
+        "Sorted! Every pair is in order."
+    } else if f.swapped {
+        "Compare ${f.left} and ${f.right} → swap."
+    } else {
+        "Compare ${f.left} and ${f.right} → keep order."
+    }
+}
+
+// ------------------------------------------------------------- Binary Search
+
+pub const SEARCH_ARRAY: [i64; 8] = [1, 3, 5, 7, 9, 11, 13, 15]
+pub const SEARCH_TARGET: i64 = 13
+
+@derive(Copy, Eq)
+pub enum SearchOutcome { Search, GoLeft, GoRight, Found, Absent }
+
+@derive(Copy)
+pub struct SearchFrame {
+    pub lo: i64 = 0
+    pub hi: i64 = 7
+    pub mid: i64 = -1
+    pub found: bool = false
+    pub done: bool = false
+    pub outcome: SearchOutcome = SearchOutcome.Search
+}
+
+priv fn search_frames_for(target: i64) -> Vec<SearchFrame> {
+    let out: Vec<SearchFrame> = []
+    let lo: i64 = 0
+    let hi: i64 = 7
+    out.push(SearchFrame { lo, hi, mid: -1, found: false, done: false, outcome: SearchOutcome.Search })
+    while lo <= hi {
+        let mid = (lo + hi) / 2
+        let value = SEARCH_ARRAY[mid.to_u64()]
+        if value == target {
+            out.push(SearchFrame { lo, hi, mid, found: true, done: true, outcome: SearchOutcome.Found })
+            return out
+        } else if value < target {
+            out.push(SearchFrame { lo, hi, mid, found: false, done: false, outcome: SearchOutcome.GoRight })
+            lo = mid + 1
+        } else {
+            out.push(SearchFrame { lo, hi, mid, found: false, done: false, outcome: SearchOutcome.GoLeft })
+            hi = mid - 1
+        }
+    }
+    out.push(SearchFrame { lo, hi, mid: -1, found: false, done: true, outcome: SearchOutcome.Absent })
+    out
+}
+
+pub fn search_steps() -> u64 { search_frames_for(SEARCH_TARGET).len() }
+
+pub fn search_frame(step: u64) -> SearchFrame {
+    let fs = search_frames_for(SEARCH_TARGET)
+    let last = fs.len() - 1u64
+    let i = if step > last { last } else { step }
+    fs[i]
+}
+
+pub fn search_caption(step: u64) -> str {
+    let fs = search_frames_for(SEARCH_TARGET)
+    let last = fs.len() - 1u64
+    let i = if step > last { last } else { step }
+    let f = fs[i]
+    let target = SEARCH_TARGET
+    match f.outcome {
+        SearchOutcome.Found => "Found ${target} at index ${f.mid}."
+        SearchOutcome.Absent => "${target} is not in the array."
+        SearchOutcome.GoRight => "mid = ${f.mid} → ${SEARCH_ARRAY[f.mid.to_u64()]} < ${target}: search the right half."
+        SearchOutcome.GoLeft => "mid = ${f.mid} → ${SEARCH_ARRAY[f.mid.to_u64()]} > ${target}: search the left half."
+        SearchOutcome.Search => "Search for ${target} in the sorted array."
+    }
+}
+
+// --------------------------------------------------------------- Quick Sort
+
+pub const QUICK_INPUT: [i64; 8] = [7, 2, 9, 4, 6, 1, 8, 3]
+
+pub struct QuickFrame {
+    pub values: [i64; 8] = [0, 0, 0, 0, 0, 0, 0, 0]
+    pub lo: u64 = 0
+    pub hi: u64 = 0
+    pub pivot_idx: u64 = 0
+    pub scan: i64 = -1
+    pub store: u64 = 0
+    pub swapped: bool = false
+    pub placed: bool = false
+    pub sorted_mask: u64 = 0
+    pub done: bool = false
+}
+
+priv fn quick_build() -> Vec<QuickFrame> {
+    let out: Vec<QuickFrame> = []
+    let values: [i64; 8] = QUICK_INPUT
+    let sorted: u64 = 0u64
+    let stack: Vec<(u64, u64)> = []
+    stack.push((0u64, 7u64))
+    out.push(QuickFrame {
+        values
+        lo: 0u64
+        hi: 7u64
+        pivot_idx: 7u64
+        scan: -1
+        store: 0u64
+        swapped: false
+        placed: false
+        sorted_mask: 0u64
+        done: false
+    })
+    while stack.len() > 0u64 {
+        let last = stack.len() - 1u64
+        let range = stack[last]
+        stack.truncate(last)
+        let lo = range.0
+        let hi = range.1
+        if lo == hi {
+            sorted |= 1u64 << lo
+        } else if lo < hi {
+            let pivot_val = values[hi]
+            let store = lo
+            for j in lo..hi {
+                let v = values[j]
+                let swapped = v < pivot_val
+                if swapped {
+                    let t = values[store]
+                    values[store] = v
+                    values[j] = t
+                    store += 1u64
+                }
+                out.push(QuickFrame {
+                    values
+                    lo
+                    hi
+                    pivot_idx: hi
+                    scan: j.to_i64()
+                    store
+                    swapped
+                    placed: false
+                    sorted_mask: sorted
+                    done: false
+                })
+            }
+            let t = values[store]
+            values[store] = values[hi]
+            values[hi] = t
+            sorted |= 1u64 << store
+            out.push(QuickFrame {
+                values
+                lo
+                hi
+                pivot_idx: hi
+                scan: -1
+                store
+                swapped: false
+                placed: true
+                sorted_mask: sorted
+                done: false
+            })
+            if store + 1u64 < hi {
+                stack.push((store + 1u64, hi))
+            } else if store + 1u64 == hi {
+                sorted |= 1u64 << (store + 1u64)
+            }
+            if lo + 1u64 < store {
+                stack.push((lo, store - 1u64))
+            } else if lo + 1u64 == store {
+                sorted |= 1u64 << lo
+            }
+        }
+    }
+    out.push(QuickFrame {
+        values
+        lo: 0u64
+        hi: 7u64
+        pivot_idx: 7u64
+        scan: -1
+        store: 0u64
+        swapped: false
+        placed: false
+        sorted_mask: 0xFFu64
+        done: true
+    })
+    out
+}
+
+pub fn quick_steps() -> u64 { quick_build().len() }
+
+pub fn quick_frame(step: u64) -> QuickFrame {
+    let fs = quick_build()
+    let last = fs.len() - 1u64
+    let i = if step > last { last } else { step }
+    std.Vec.remove(mut fs, i) ?? QuickFrame {}
+}
+
+pub fn quick_caption(step: u64) -> str {
+    let f = quick_frame(step)
+    if f.done {
+        "Sorted! Every value is in its final position."
+    } else if step == 0u64 {
+        "Pick the last value in the range as the pivot."
+    } else if f.placed {
+        "Pivot ${f.values[f.store]} placed at index ${f.store}."
+    } else if f.scan >= 0 {
+        let j = f.scan.to_u64()
+        let compared = if f.swapped { f.values[f.store - 1u64] } else { f.values[j] }
+        let pivot_val = f.values[f.pivot_idx]
+        if f.swapped {
+            "Compare ${compared} with pivot ${pivot_val}: smaller — swap it into the left partition."
+        } else {
+            "Compare ${compared} with pivot ${pivot_val}: larger — keep it on the right."
+        }
+    } else {
+        "Pick the last value in the range as the pivot."
+    }
+}
+
+// ----------------------------------------------------------------------- BFS
+
+pub const BFS_COLS: u64 = 11u64
+pub const BFS_ROWS: u64 = 7u64
+pub const BFS_N: u64 = 77u64
+pub const BFS_START: u64 = 0u64
+pub const BFS_TARGET: u64 = 76u64
+
+pub const BFS_UNVISITED: u8 = 0u8
+pub const BFS_WALL: u8 = 1u8
+pub const BFS_FRONTIER: u8 = 2u8
+pub const BFS_VISITED: u8 = 3u8
+pub const BFS_CURRENT: u8 = 4u8
+pub const BFS_PATH: u8 = 5u8
+
+pub const BFS_GRID: [str; 7] = [
+    "S.....#..#.",
+    "...#.##.#..",
+    "......##.#.",
+    "####.....#.",
+    "#.#.##.#.##",
+    "###..##....",
+    ".#.###..##T",
+]
+
+const BFS_EMPTY_CELLS: [u8; 77] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+const BFS_NEG_ONES: [i64; 77] = [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+const BFS_ZERO_DIST: [u64; 77] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+pub struct BfsFrame {
+    pub cells: [u8; 77] = BFS_EMPTY_CELLS
+    pub current: u64 = 0
+    pub added: u64 = 0
+    pub distance: u64 = 0
+    pub found: bool = false
+    pub done: bool = false
+    pub path_len: u64 = 0
+}
+
+priv fn bfs_is_wall(idx: u64) -> bool {
+    BFS_GRID[idx / BFS_COLS].byte(idx % BFS_COLS) == 35u8
+}
+
+priv fn bfs_build() -> Vec<BfsFrame> {
+    let out: Vec<BfsFrame> = []
+    let cells: [u8; 77] = BFS_EMPTY_CELLS
+    let parent: [i64; 77] = BFS_NEG_ONES
+    let dist: [u64; 77] = BFS_ZERO_DIST
+    for i in 0..BFS_N {
+        if bfs_is_wall(i) { cells[i] = BFS_WALL }
+    }
+    let queue: Vec<u64> = []
+    queue.push(BFS_START)
+    cells[BFS_START] = BFS_CURRENT
+    out.push(BfsFrame { cells, current: BFS_START, added: 0u64, distance: 0u64, found: false, done: false, path_len: 0u64 })
+    let head = 0u64
+    let found = false
+    let found_dist = 0u64
+    while head < queue.len() && !found {
+        let u = queue[head]
+        head += 1u64
+        for i in 0..BFS_N {
+            if cells[i] == BFS_CURRENT { cells[i] = BFS_VISITED }
+        }
+        cells[u] = BFS_CURRENT
+        let r = u / BFS_COLS
+        let c = u % BFS_COLS
+        let base = dist[u] + 1u64
+        let added = 0u64
+        if r > 0u64 {
+            let v = u - BFS_COLS
+            if cells[v] == BFS_UNVISITED {
+                cells[v] = BFS_FRONTIER
+                parent[v] = u.to_i64()
+                dist[v] = base
+                queue.push(v)
+                added += 1u64
+                if v == BFS_TARGET { found = true; found_dist = base }
+            }
+        }
+        if r + 1u64 < BFS_ROWS {
+            let v = u + BFS_COLS
+            if cells[v] == BFS_UNVISITED {
+                cells[v] = BFS_FRONTIER
+                parent[v] = u.to_i64()
+                dist[v] = base
+                queue.push(v)
+                added += 1u64
+                if v == BFS_TARGET { found = true; found_dist = base }
+            }
+        }
+        if c > 0u64 {
+            let v = u - 1u64
+            if cells[v] == BFS_UNVISITED {
+                cells[v] = BFS_FRONTIER
+                parent[v] = u.to_i64()
+                dist[v] = base
+                queue.push(v)
+                added += 1u64
+                if v == BFS_TARGET { found = true; found_dist = base }
+            }
+        }
+        if c + 1u64 < BFS_COLS {
+            let v = u + 1u64
+            if cells[v] == BFS_UNVISITED {
+                cells[v] = BFS_FRONTIER
+                parent[v] = u.to_i64()
+                dist[v] = base
+                queue.push(v)
+                added += 1u64
+                if v == BFS_TARGET { found = true; found_dist = base }
+            }
+        }
+        if found {
+            cells[u] = BFS_VISITED
+            cells[BFS_TARGET] = BFS_CURRENT
+            out.push(BfsFrame { cells, current: BFS_TARGET, added, distance: found_dist, found: true, done: false, path_len: 0u64 })
+        } else {
+            out.push(BfsFrame { cells, current: u, added, distance: dist[u], found: false, done: false, path_len: 0u64 })
+        }
+    }
+    let path_len = 0u64
+    let cur = BFS_TARGET.to_i64()
+    while cur != -1 {
+        let idx = cur.to_u64()
+        cells[idx] = BFS_PATH
+        path_len += 1u64
+        cur = parent[idx]
+    }
+    out.push(BfsFrame { cells, current: BFS_TARGET, added: 0u64, distance: found_dist, found: true, done: true, path_len })
+    out
+}
+
+pub fn bfs_steps() -> u64 { bfs_build().len() }
+
+pub fn bfs_frame(step: u64) -> BfsFrame {
+    let fs = bfs_build()
+    let last = fs.len() - 1u64
+    let i = if step > last { last } else { step }
+    std.Vec.remove(mut fs, i) ?? BfsFrame {}
+}
+
+pub fn bfs_caption(step: u64) -> str {
+    let f = bfs_frame(step)
+    let r = f.current / BFS_COLS
+    let c = f.current % BFS_COLS
+    if f.done {
+        "Shortest path highlighted (${f.path_len} cells)."
+    } else if f.found {
+        "Found T at (${r}, ${c}) in ${f.distance} steps."
+    } else if step == 0u64 {
+        "Start BFS at (0, 0)."
+    } else {
+        "Visit (${r}, ${c}) — add ${f.added} new cells to the queue."
+    }
+}
+
+// ------------------------------------------------------------------ Dijkstra
+
+pub const DIJK_COLS: u64 = 8u64
+pub const DIJK_ROWS: u64 = 6u64
+pub const DIJK_N: u64 = 48u64
+pub const DIJK_START: u64 = 0u64
+pub const DIJK_TARGET: u64 = 47u64
+
+pub const DIJK_UNVISITED: u8 = 0u8
+pub const DIJK_WALL: u8 = 1u8
+pub const DIJK_FRONTIER: u8 = 2u8
+pub const DIJK_SETTLED: u8 = 3u8
+pub const DIJK_CURRENT: u8 = 4u8
+pub const DIJK_PATH: u8 = 5u8
+
+pub const DIJK_GRID: [str; 6] = [
+    "S2#5##32",
+    "31#768##",
+    "3121#85#",
+    "#21171#3",
+    "#8524461",
+    "7##7488T",
+]
+
+pub const DIJK_WEIGHTS: [u8; 48] = [0, 2, 0, 5, 0, 0, 3, 2, 3, 1, 0, 7, 6, 8, 0, 0, 3, 1, 2, 1, 0, 8, 5, 0, 0, 2, 1, 1, 7, 1, 0, 3, 0, 8, 5, 2, 4, 4, 6, 1, 7, 0, 0, 7, 4, 8, 8, 0]
+
+const DIJK_EMPTY_CELLS: [u8; 48] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+const DIJK_NEG_ONES: [i64; 48] = [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+const DIJK_FALSE_48: [bool; 48] = [false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false]
+const DIJK_BIG_DIST: [i64; 48] = [1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 1000000]
+
+const DIJK_BIG: i64 = 1000000
+
+pub struct DijkFrame {
+    pub cells: [u8; 48] = DIJK_EMPTY_CELLS
+    pub current: u64 = 0
+    pub cost: u64 = 0
+    pub relaxed: u64 = 0
+    pub found: bool = false
+    pub done: bool = false
+    pub target_cost: u64 = 0
+}
+
+pub fn dijk_weight(idx: u64) -> u8 { DIJK_WEIGHTS[idx] }
+
+priv fn dijk_is_wall(idx: u64) -> bool {
+    DIJK_GRID[idx / DIJK_COLS].byte(idx % DIJK_COLS) == 35u8
+}
+
+priv fn dijk_build() -> Vec<DijkFrame> {
+    let out: Vec<DijkFrame> = []
+    let cells: [u8; 48] = DIJK_EMPTY_CELLS
+    let dist: [i64; 48] = DIJK_BIG_DIST
+    let done: [bool; 48] = DIJK_FALSE_48
+    let parent: [i64; 48] = DIJK_NEG_ONES
+    for i in 0..DIJK_N {
+        if dijk_is_wall(i) { cells[i] = DIJK_WALL }
+    }
+    dist[DIJK_START] = 0
+    cells[DIJK_START] = DIJK_FRONTIER
+    out.push(DijkFrame { cells, current: DIJK_START, cost: 0u64, relaxed: 0u64, found: false, done: false, target_cost: 0u64 })
+    let found = false
+    let target_cost = 0u64
+    while !found {
+        let u = DIJK_N
+        let best: i64 = DIJK_BIG
+        for i in 0..DIJK_N {
+            if !done[i] && !dijk_is_wall(i) && dist[i] < best {
+                best = dist[i]
+                u = i
+            }
+        }
+        if u == DIJK_N { break }
+        done[u] = true
+        for i in 0..DIJK_N {
+            if cells[i] == DIJK_CURRENT { cells[i] = DIJK_SETTLED }
+        }
+        cells[u] = DIJK_CURRENT
+        let cost = dist[u].to_u64()
+        let r = u / DIJK_COLS
+        let c = u % DIJK_COLS
+        let relaxed = 0u64
+        let base = dist[u]
+        if r > 0u64 {
+            let v = u - DIJK_COLS
+            if !dijk_is_wall(v) && !done[v] && base + DIJK_WEIGHTS[v].to_i64() < dist[v] {
+                dist[v] = base + DIJK_WEIGHTS[v].to_i64()
+                parent[v] = u.to_i64()
+                if cells[v] == DIJK_UNVISITED { cells[v] = DIJK_FRONTIER }
+                relaxed += 1u64
+            }
+        }
+        if r + 1u64 < DIJK_ROWS {
+            let v = u + DIJK_COLS
+            if !dijk_is_wall(v) && !done[v] && base + DIJK_WEIGHTS[v].to_i64() < dist[v] {
+                dist[v] = base + DIJK_WEIGHTS[v].to_i64()
+                parent[v] = u.to_i64()
+                if cells[v] == DIJK_UNVISITED { cells[v] = DIJK_FRONTIER }
+                relaxed += 1u64
+            }
+        }
+        if c > 0u64 {
+            let v = u - 1u64
+            if !dijk_is_wall(v) && !done[v] && base + DIJK_WEIGHTS[v].to_i64() < dist[v] {
+                dist[v] = base + DIJK_WEIGHTS[v].to_i64()
+                parent[v] = u.to_i64()
+                if cells[v] == DIJK_UNVISITED { cells[v] = DIJK_FRONTIER }
+                relaxed += 1u64
+            }
+        }
+        if c + 1u64 < DIJK_COLS {
+            let v = u + 1u64
+            if !dijk_is_wall(v) && !done[v] && base + DIJK_WEIGHTS[v].to_i64() < dist[v] {
+                dist[v] = base + DIJK_WEIGHTS[v].to_i64()
+                parent[v] = u.to_i64()
+                if cells[v] == DIJK_UNVISITED { cells[v] = DIJK_FRONTIER }
+                relaxed += 1u64
+            }
+        }
+        if u == DIJK_TARGET {
+            found = true
+            target_cost = cost
+            out.push(DijkFrame { cells, current: DIJK_TARGET, cost, relaxed, found: true, done: false, target_cost })
+        } else {
+            out.push(DijkFrame { cells, current: u, cost, relaxed, found: false, done: false, target_cost: 0u64 })
+        }
+    }
+    let cur = DIJK_TARGET.to_i64()
+    while cur != -1 {
+        let idx = cur.to_u64()
+        cells[idx] = DIJK_PATH
+        cur = parent[idx]
+    }
+    out.push(DijkFrame { cells, current: DIJK_TARGET, cost: target_cost, relaxed: 0u64, found: true, done: true, target_cost })
+    out
+}
+
+pub fn dijk_steps() -> u64 { dijk_build().len() }
+
+pub fn dijk_frame(step: u64) -> DijkFrame {
+    let fs = dijk_build()
+    let last = fs.len() - 1u64
+    let i = if step > last { last } else { step }
+    std.Vec.remove(mut fs, i) ?? DijkFrame {}
+}
+
+pub fn dijk_path() -> Vec<u64> {
+    let parent: [i64; 48] = DIJK_NEG_ONES
+    let dist: [i64; 48] = DIJK_BIG_DIST
+    let done: [bool; 48] = DIJK_FALSE_48
+    dist[DIJK_START] = 0
+    let found = false
+    while !found {
+        let u = DIJK_N
+        let best: i64 = DIJK_BIG
+        for i in 0..DIJK_N {
+            if !done[i] && !dijk_is_wall(i) && dist[i] < best {
+                best = dist[i]
+                u = i
+            }
+        }
+        if u == DIJK_N { break }
+        done[u] = true
+        let r = u / DIJK_COLS
+        let c = u % DIJK_COLS
+        let base = dist[u]
+        if r > 0u64 {
+            let v = u - DIJK_COLS
+            if !dijk_is_wall(v) && !done[v] && base + DIJK_WEIGHTS[v].to_i64() < dist[v] {
+                dist[v] = base + DIJK_WEIGHTS[v].to_i64()
+                parent[v] = u.to_i64()
+            }
+        }
+        if r + 1u64 < DIJK_ROWS {
+            let v = u + DIJK_COLS
+            if !dijk_is_wall(v) && !done[v] && base + DIJK_WEIGHTS[v].to_i64() < dist[v] {
+                dist[v] = base + DIJK_WEIGHTS[v].to_i64()
+                parent[v] = u.to_i64()
+            }
+        }
+        if c > 0u64 {
+            let v = u - 1u64
+            if !dijk_is_wall(v) && !done[v] && base + DIJK_WEIGHTS[v].to_i64() < dist[v] {
+                dist[v] = base + DIJK_WEIGHTS[v].to_i64()
+                parent[v] = u.to_i64()
+            }
+        }
+        if c + 1u64 < DIJK_COLS {
+            let v = u + 1u64
+            if !dijk_is_wall(v) && !done[v] && base + DIJK_WEIGHTS[v].to_i64() < dist[v] {
+                dist[v] = base + DIJK_WEIGHTS[v].to_i64()
+                parent[v] = u.to_i64()
+            }
+        }
+        if u == DIJK_TARGET { found = true }
+    }
+    let rev: Vec<u64> = []
+    let cur = DIJK_TARGET.to_i64()
+    while cur != -1 {
+        rev.push(cur.to_u64())
+        cur = parent[cur.to_u64()]
+    }
+    let out: Vec<u64> = []
+    for i in 0..rev.len() {
+        out.push(rev[rev.len() - 1u64 - i])
+    }
+    out
+}
+
+pub fn dijk_caption(step: u64) -> str {
+    let f = dijk_frame(step)
+    let r = f.current / DIJK_COLS
+    let c = f.current % DIJK_COLS
+    if f.done {
+        "Shortest path highlighted."
+    } else if f.found {
+        "Target reached with cost ${f.target_cost}."
+    } else if step == 0u64 {
+        "Start at S with cost 0; always settle the cheapest frontier cell."
+    } else {
+        "Settle (${r}, ${c}) at cost ${f.cost} — improve ${f.relaxed} neighbours."
+    }
+}
+
+// ------------------------------------------------------------------ Registry
+
+pub fn algo_title(algo: u64) -> str {
+    match algo {
+        0u64 => "Bubble Sort"
+        1u64 => "Binary Search"
+        2u64 => "Quick Sort"
+        3u64 => "BFS"
+        _ => "Dijkstra"
+    }
+}
+
+pub fn algo_summary(algo: u64) -> str {
+    match algo {
+        0u64 => "Repeatedly swap adjacent values that are out of order until the list is sorted."
+        1u64 => "Halve a sorted range by comparing the middle value with the target."
+        2u64 => "Partition around a pivot, placing it in its final position, then sort both sides."
+        3u64 => "Explore a maze level by level with a queue; the first path found is the shortest."
+        _ => "Repeatedly settle the cheapest frontier cell to find the lowest-cost path through a weighted maze."
+    }
+}
+
+pub fn algo_steps(algo: u64) -> u64 {
+    match algo {
+        0u64 => bubble_steps()
+        1u64 => search_steps()
+        2u64 => quick_steps()
+        3u64 => bfs_steps()
+        _ => dijk_steps()
+    }
+}
+
+pub fn algo_caption(algo: u64, step: u64) -> str {
+    match algo {
+        0u64 => bubble_caption(step)
+        1u64 => search_caption(step)
+        2u64 => quick_caption(step)
+        3u64 => bfs_caption(step)
+        _ => dijk_caption(step)
+    }
+}
+
+pub fn algo_code(algo: u64) -> str {
+    match algo {
+        0u64 => r#"pub fn bubble_sort(mut a: [i64]) {
+    let n = a.len()
+    for i in 0..n {
+        for j in 0..n - 1u64 - i {
+            if a[j] > a[j + 1u64] {
+                let t = a[j]
+                a[j] = a[j + 1u64]
+                a[j + 1u64] = t
+            }
+        }
+    }
+}"#
+        1u64 => r#"pub fn binary_search(a: [i64], t: i64) -> i64 {
+    let lo: i64 = 0
+    let hi: i64 = a.len().to_i64() - 1
+    while lo <= hi {
+        let mid = (lo + hi) / 2
+        let v = a[mid.to_u64()]
+        if v == t {
+            return mid
+        } else if v < t {
+            lo = mid + 1
+        } else {
+            hi = mid - 1
+        }
+    }
+    -1
+}"#
+        2u64 => r#"fn part(mut a: [i64], lo: u64, hi: u64) -> u64 {
+    let pivot = a[hi]
+    let i = lo
+    for j in lo..hi {
+        if a[j] < pivot {
+            let t = a[i]
+            a[i] = a[j]
+            a[j] = t
+            i += 1u64
+        }
+    }
+    let t = a[i]
+    a[i] = a[hi]
+    a[hi] = t
+    i
+}
+
+fn qsort(mut a: [i64], lo: u64, hi: u64) {
+    if lo < hi {
+        let p = part(mut a, lo, hi)
+        if p > lo { qsort(mut a, lo, p - 1u64) }
+        if p < hi { qsort(mut a, p + 1u64, hi) }
+    }
+}"#
+        3u64 => r#"fn bfs(g: [str], start: u64, goal: u64) -> u64 {
+    let cols = g[0].len()
+    let rows = g.len()
+    let dist: Vec<u64> = []
+    for _ in 0..rows * cols { dist.push(u64.MAX) }
+    let queue: Vec<u64> = [start]
+    dist[start] = 0
+    let head = 0u64
+    while head < queue.len() {
+        let cur = queue[head]
+        head += 1u64
+        if cur == goal { return dist[cur] }
+        let c = cols.to_i64()
+        let moves: [i64; 4] = [-1, 1, 0 - c, c]
+        for m in moves {
+            let next = cur.to_i64() + m
+            let last = (rows * cols).to_i64()
+            if next < 0 { continue }
+            if next >= last { continue }
+            let n = next.to_u64()
+            let wrapped = n / cols != cur / cols
+            if wrapped { continue }
+            let ch = g[n / cols].byte(n % cols)
+            if ch == 35u8 { continue }
+            if dist[n] != u64.MAX { continue }
+            dist[n] = dist[cur] + 1u64
+            queue.push(n)
+        }
+    }
+    u64.MAX
+}"#
+        _ => r#"fn dijkstra(w: [u64], c: u64,
+            s: u64) -> Vec<u64> {
+    let n = w.len()
+    let dist: Vec<u64> = []
+    let done: Vec<bool> = []
+    for _ in 0..n {
+        dist.push(u64.MAX)
+        done.push(false)
+    }
+    dist[s] = 0
+    for _ in 0..n {
+        let u = n
+        let best = u64.MAX
+        for i in 0..n {
+            if !done[i] && dist[i] < best {
+                best = dist[i]
+                u = i
+            }
+        }
+        if u == n { break }
+        done[u] = true
+        let cs = c.to_i64()
+        let moves: [i64; 4] = [-1, 1, 0 - cs, cs]
+        for m in moves {
+            let next = u.to_i64() + m
+            if next < 0 { continue }
+            if next >= n.to_i64() { continue }
+            let v = next.to_u64()
+            let wrapped = v / c != u / c
+            if wrapped { continue }
+            if w[v] == 0u64 { continue }
+            if done[v] { continue }
+            let alt = dist[u] + w[v]
+            if alt < dist[v] { dist[v] = alt }
+        }
+    }
+    dist
+}"#
+    }
+}

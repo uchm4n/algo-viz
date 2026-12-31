@@ -1,0 +1,52 @@
+namespace bloodshot.hero_algo_viz
+
+pub struct Palette {
+    pub bg: ui.Color
+    pub surface: ui.Color
+    pub ink: ui.Color
+    pub muted: ui.Color
+    pub line: ui.Color
+    pub brick: ui.Color
+    pub brick_deep: ui.Color
+    pub brick_soft: ui.Color
+    pub ochre: ui.Color
+    pub olive: ui.Color
+    pub wall: ui.Color
+    pub tile: ui.Color
+    pub on_brick: ui.Color
+    pub accent: ui.Color
+}
+
+pub fn hex_color(hex: u32) -> ui.Color {
+    ui.Color.from_rgb(hex, 1.0)
+}
+
+priv fn linear_channel(c: f32) -> f32 {
+    if c <= 0.04045 { c / 12.92 } else { std.f32.pow((c + 0.055) / 1.055, 2.4) }
+}
+
+pub fn hex_linear(hex: u32) -> bloodshot.V3 {
+    let r = ((hex >> 16u32) & 0xFFu32).to_f32() / 255.0
+    let g = ((hex >> 8u32) & 0xFFu32).to_f32() / 255.0
+    let b = (hex & 0xFFu32).to_f32() / 255.0
+    bloodshot.v3(linear_channel(r), linear_channel(g), linear_channel(b))
+}
+
+pub fn palette() -> Palette {
+    Palette {
+        bg: hex_color(0xF7F3EEu32)
+        surface: hex_color(0xFFFFFFu32)
+        ink: hex_color(0x2B2320u32)
+        muted: hex_color(0x7A6A60u32)
+        line: hex_color(0xE3D8CCu32)
+        brick: hex_color(0xB23A2Bu32)
+        brick_deep: hex_color(0x7A241Cu32)
+        brick_soft: hex_color(0xEAC9C1u32)
+        ochre: hex_color(0xC98A3Cu32)
+        olive: hex_color(0x5B7A4Fu32)
+        wall: hex_color(0xD9CEC2u32)
+        tile: hex_color(0xF1EAE2u32)
+        on_brick: hex_color(0xFFFFFFu32)
+        accent: hex_color(0xDC2626u32)
+    }
+}
