@@ -28,6 +28,7 @@ Film source of truth lives in this folder (`film/hero_algo_viz/`), mirrored into
 a Bloodshot `dev` checkout to build and render:
 
 ```
+film/package.blood   isolates film sources from the algo-viz package test scope
 film/hero_algo_viz/
   main.blood         entry, FilmRig, Scene builder, 2D/3D branch, CLI
   palette.blood      app light palette, sRGB→linear
