@@ -16,8 +16,6 @@ The drawer menu opens on launch, pushes the page aside, switches algorithms, and
 
 ## Demo
 
-A 30-second hero film made entirely in code with [Bloodshot](https://github.com/anomalyco/bloodshot): the app UI tours all five algorithms, then the Play click dives from 2D into a path-traced 3D Dijkstra maze. Film sources live in [`film/hero_algo_viz/`](film/hero_algo_viz).
-
 https://github.com/user-attachments/assets/e3b8bed1-3aed-419f-99f3-65a084b7b371
 
 ## Run
