@@ -262,9 +262,57 @@ priv fn typed_lines(t_ns: u64) -> u64 {
     if n > 23u64 { 23u64 } else { n }
 }
 
+priv fn code_inner_w() -> f32 {
+    fs(COL_W - 32.0)
+}
+
+priv fn code_fit_size(code: str) -> f32 {
+    let base = fs(12.0)
+    let inner = code_inner_w()
+    let maxw = 0.0
+    let line = 0u64
+    let start = 0u64
+    let n = code.len()
+    let i = 0u64
+    while i <= n {
+        if i == n || code.byte(i) == 10u8 {
+            if line < 23u64 {
+                let lw = bloodshot.text_w(code[start..i].clone(), base, ui.FACE_MONO)
+                if lw > maxw { maxw = lw }
+            }
+            line += 1u64
+            start = i + 1u64
+        }
+        i += 1u64
+    }
+    if maxw > inner { base * inner / maxw } else { base }
+}
+
+pub fn code_fits_box(code: str) -> bool {
+    let size = code_fit_size(code)
+    let inner = code_inner_w()
+    let maxw = 0.0
+    let line = 0u64
+    let start = 0u64
+    let n = code.len()
+    let i = 0u64
+    while i <= n {
+        if i == n || code.byte(i) == 10u8 {
+            if line < 23u64 {
+                let lw = bloodshot.text_w(code[start..i].clone(), size, ui.FACE_MONO)
+                if lw > maxw { maxw = lw }
+            }
+            line += 1u64
+            start = i + 1u64
+        }
+        i += 1u64
+    }
+    maxw <= inner + 0.01
+}
+
 priv fn draw_code(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, p: Palette, code: str, ax: f32, ay: f32, scroll: u64, max_lines: u64, reveal_lines: u64, prev_reveal_lines: u64) {
     let toks = tokenize_blood(code)
-    let size = fs(12.0)
+    let size = code_fit_size(code)
     let step = fs(21.0)
     let x0 = fx(ax)
     let y0 = fy(ay)
@@ -850,6 +898,12 @@ pub fn draw_overlay(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.S
         draw_drawer(mut v, mut stage, p, 4u64)
         draw_page(mut v, mut stage, p, 4u64, 0u64, t_ns, false)
         draw_cursor(mut v, mut stage, p, t_ns)
+        stage.layer_end(v)
+        let base = cursor_pos(t_ns)
+        let sp = apply_xf(oxf, base.0, base.1)
+        stage.layer_begin(v, bloodshot.gpu.LayerTransform {})
+        stage.fill_polygon(arrow_pts(sp.0, sp.1, 1.22 * oxf.sx), p.on_brick, 1.0)
+        stage.fill_polygon(arrow_pts(sp.0, sp.1, oxf.sx), p.ink, 1.0)
         stage.layer_end(v)
         stage.layer_begin(v, bloodshot.gpu.LayerTransform {})
         draw_dust_nodes(mut v, t_ns)

@@ -135,3 +135,9 @@ test "app layer shifts left for the explanation card" {
     assert shifted.x + shifted.w <= 960.0 && shifted.y + shifted.h <= 540.0
     assert shifted.w > 120.0 && shifted.h > 90.0
 }
+
+test "visible code fits the code box" {
+    for a in 0..5u64 {
+        assert code_fits_box(algo_code(a))
+    }
+}
