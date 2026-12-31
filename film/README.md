@@ -86,8 +86,10 @@ Run from the Bloodshot checkout:
 ./scripts/bloodshot qa --audio target/hero_algo_viz.wav --json
 ```
 
-The rendered film is delivered at `film/out/hero_algo_viz.mp4` in the algo-viz
-worktree; `film/out/` is gitignored and not committed.
+Final render verified: 1800 frames, 1920x1080, 60 fps, 30.0 s, H.264 + AAC;
+`qa --video --check-audio` passed (picture + audio, 0 flash violations, audio
+−16.52 LUFS / −1.24 dBTP decoded). The rendered film is delivered at
+`film/out/hero_algo_viz.mp4`; `film/out/` is gitignored and not committed.
 
 ## Notes
 
