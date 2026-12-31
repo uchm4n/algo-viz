@@ -157,19 +157,26 @@ fn draw(_w: Win, s: State, mut v: ui.View<Msg>) {
     }
 }
 
-fn on(mut s: State, move msg: Msg, mut _cmds: ui.Cmds<Msg>) {
-    apply(mut s, move msg)
-}
-
 pub fn main() -> u8 {
     provide { ui.WindowHost, std.sys.SystemProcess, std.sys.SystemFs } {
         let r = ui.app.Runner.open<Win, Msg>()
         defer r.close()
         let s = State {}
-        let alive = r.next(mut s, shell, draw, on)
+        let alive = r.next(mut s, shell, draw, |mut s: State, move msg: Msg, mut _cmds: ui.Cmds<Msg>| {
+            match move msg {
+                Msg.EditorInput(input) => algo_viz.shell.editor_input_host(mut s, move input),
+                other => algo_viz.apply(mut s, move other),
+            }
+        })
         if !r.is_open(.Main) { return 2u8 }
+        s.host = r.window_handle(.Main)
         while alive {
-            alive = r.next(mut s, shell, draw, on)
+            alive = r.next(mut s, shell, draw, |mut s: State, move msg: Msg, mut _cmds: ui.Cmds<Msg>| {
+                match move msg {
+                    Msg.EditorInput(input) => algo_viz.shell.editor_input_host(mut s, move input),
+                    other => algo_viz.apply(mut s, move other),
+                }
+            })
         }
         0u8
     }

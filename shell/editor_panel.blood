@@ -1,0 +1,169 @@
+namespace algo_viz.shell
+
+const EDITOR_ROW_H: f32 = 18.0
+const EDITOR_ROW_GAP: f32 = 3.0
+const EDITOR_STEP: f32 = 21.0
+
+priv fn emit_piece(
+    mut v: ui.View<algo_viz.Msg>,
+    key: str,
+    raw: str,
+    a: u64,
+    b: u64,
+    tone: syntax.Tone,
+    p: algo_viz.shell.Palette,
+    mono: ui.Font,
+    selected: bool,
+) {
+    if a >= b { return }
+    let piece: str = raw[a..b].clone()
+    let bg: Option<ui.Color> = if selected { .Some(p.brick_soft) } else { .None }
+    let st = v.style(ui.Style {
+        color: .Some(algo_viz.shell.tone_color(tone, p))
+        font: mono
+        text_trim: .Cap
+        bg
+    })
+    let pw = v.measure_text(piece, mono)
+    v.text_box(key, piece, .Fixed { pt: pw }, .Hug, st)
+}
+
+priv fn pointer_pos(x: f32, y: f32, char_w: f32, last_line: u64) -> (u64, u64) {
+    let raw_line = (y / EDITOR_STEP).to_i64()
+    let line: u64 = if raw_line < 0 {
+        0u64
+    } else {
+        let l = raw_line.to_u64()
+        if l > last_line { last_line } else { l }
+    }
+    if char_w <= 0.0 { return (line, 0u64) }
+    let raw_col = (x / char_w + 0.5).to_i64()
+    let col: u64 = if raw_col < 0 { 0u64 } else { raw_col.to_u64() }
+    (line, col)
+}
+
+pub fn editor_panel(s: algo_viz.State, mut v: ui.View<algo_viz.Msg>) {
+    let p = algo_viz.shell.palette(s.theme)
+    let labels: [str; 3] = [
+        algo_viz.algos.lang_label(.Blood),
+        algo_viz.algos.lang_label(.Python),
+        algo_viz.algos.lang_label(.JavaScript),
+    ]
+    let active = algo_viz.shell.lang_index(s.lang)
+    v.col("editor-panel", ui.Box { w: .Fill, h: .Fill, gap: 10.0 }) { mut v =>
+        ui.kit.tabs(mut v, "lang", labels, active, .Pill, s.theme, { i => algo_viz.Msg.SetLang(algo_viz.algos.lang_at(i)) })
+        let panel_st = v.style(ui.Style { bg: .Some(p.surface), border_w: 1.0, border: .Some(p.line), radius: 8.0 })
+        v.col("editor-box", ui.Box { w: .Fill, h: .Fill, style: panel_st }) { mut v =>
+            v.scroll("editor-scroll", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(16.0) }) { mut v =>
+                let mono = ui.Font.sized(12.0, ui.FACE_MONO)
+                let char_w = v.measure_text("M", mono)
+                let space_w = v.measure_text(" ", mono)
+                if s.page is .Challenge(ci) {
+                    let slot = algo_viz.shell.slot_index(ci, s.lang)
+                    if slot < s.editors.len() {
+                        if s.editors[slot] is .Some(ed) {
+                            let text = ed.text()
+                            let lines = algo_viz.shell.editor_lines(text)
+                            let (sel_a, sel_b) = ed.selection()
+                            let cursor = ed.cursor()
+                            let dragging = s.dragging
+                            let last_line = lines.len() - 1u64
+                            let lexer = syntax.start(algo_viz.shell.lang_hint(s.lang))
+                            let spans: Vec<syntax.Span> = []
+                            let line_start: u64 = 0
+                            v.col("editor-lines", ui.Box { w: .Fill, h: .Hug, gap: EDITOR_ROW_GAP }) { mut v =>
+                                for i in 0..lines.len() {
+                                    let raw = lines[i]
+                                    let n = raw.len()
+                                    let is_cursor_line = cursor >= line_start && cursor <= line_start + n
+                                    let blank_selected = sel_a < sel_b && sel_a <= line_start && line_start < sel_b
+                                    let rel_a: u64 = if sel_a > line_start { sel_a - line_start } else { 0u64 }
+                                    let rel_b: u64 = if sel_b > line_start { sel_b - line_start } else { 0u64 }
+                                    let s0: u64 = if rel_a > n { n } else { rel_a }
+                                    let s1: u64 = if rel_b > n { n } else { rel_b }
+                                    let has_sel = s1 > s0
+                                    v.stack("ln-${i}", ui.Box { w: .Fill, h: .Fixed { pt: EDITOR_ROW_H } }) { mut v =>
+                                        // Text nodes paint no Style.bg surface, so the selection highlight is a rect behind the text.
+                                        if has_sel || (n == 0u64 && blank_selected) {
+                                            let sel_x: f32 = if has_sel { v.measure_text(raw[0..s0], mono) } else { 0.0 }
+                                            let sel_w: f32 = if has_sel { v.measure_text(raw[s0..s1], mono) } else { space_w }
+                                            let sel_st = v.style(ui.Style { bg: .Some(p.brick_soft) })
+                                            v.row("sel", ui.Box { w: .Fill, h: .Fill, gap: 0.0, align: .Center }) { mut v =>
+                                                v.spacer("pad", .Fixed { pt: sel_x }, .Fixed { pt: 0.0 })
+                                                v.rect("bg", ui.Box { w: .Fixed { pt: sel_w }, h: .Fixed { pt: 16.0 }, style: sel_st })
+                                            }
+                                        }
+                                        v.row("text", ui.Box { w: .Fill, h: .Fill, gap: 0.0, align: .Center }) { mut v =>
+                                            if n == 0u64 {
+                                                let bg: Option<ui.Color> = if blank_selected { .Some(p.brick_soft) } else { .None }
+                                                let blank_st = v.style(ui.Style { color: .Some(p.ink), font: mono, text_trim: .Cap, bg })
+                                                v.text_box("blank", " ", .Fixed { pt: space_w }, .Hug, blank_st)
+                                            } else {
+                                                syntax.lex_line(mut lexer, raw, mut spans)
+                                                for j in 0..spans.len() {
+                                                    let sp = spans[j]
+                                                    let a = sp.start
+                                                    let b = sp.end
+                                                    if has_sel {
+                                                        let before_end = if b < s0 { b } else { s0 }
+                                                        algo_viz.shell.emit_piece(mut v, "sp-${j}-b", raw, a, before_end, sp.tone, p, mono, false)
+                                                        let in_a = if a > s0 { a } else { s0 }
+                                                        let in_b = if b < s1 { b } else { s1 }
+                                                        algo_viz.shell.emit_piece(mut v, "sp-${j}-s", raw, in_a, in_b, sp.tone, p, mono, true)
+                                                        let after_a = if a > s1 { a } else { s1 }
+                                                        algo_viz.shell.emit_piece(mut v, "sp-${j}-a", raw, after_a, b, sp.tone, p, mono, false)
+                                                    } else {
+                                                        algo_viz.shell.emit_piece(mut v, "sp-${j}", raw, a, b, sp.tone, p, mono, false)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        if is_cursor_line {
+                                            let local_cursor: u64 = if cursor > line_start { cursor - line_start } else { 0u64 }
+                                            let prefix = raw[0..local_cursor]
+                                            let caret_x = v.measure_text(prefix, mono)
+                                            let caret_st = v.style(ui.Style { bg: .Some(p.brick) })
+                                            v.row("caret", ui.Box { w: .Fill, h: .Fill, gap: 0.0, align: .Center }) { mut v =>
+                                                v.spacer("pad", .Fixed { pt: caret_x }, .Fixed { pt: 0.0 })
+                                                v.rect("bar", ui.Box { w: .Fixed { pt: 1.5 }, h: .Fixed { pt: 14.0 }, style: caret_st })
+                                            }
+                                        }
+                                    }
+                                    line_start += n + 1u64
+                                }
+                            }
+                            v.on_input { move e =>
+                                let mods = e.mods
+                                let ex = e.x
+                                let ey = e.y
+                                match move e.kind {
+                                    .Text { text } => .Send(algo_viz.Msg.EditorInput(.Text(move text)))
+                                    .Key { key, .. } => .Send(algo_viz.Msg.EditorInput(.Key(key, mods)))
+                                    .Down { button, .. } => {
+                                        if button is .Left {
+                                            let (line, col) = algo_viz.shell.pointer_pos(ex, ey, char_w, last_line)
+                                            .Send(algo_viz.Msg.EditorInput(.Down { line: line, col: col, shift: mods.shift }))
+                                        } else {
+                                            .Pass
+                                        }
+                                    }
+                                    .Move => {
+                                        if dragging {
+                                            let (line, col) = algo_viz.shell.pointer_pos(ex, ey, char_w, last_line)
+                                            .Send(algo_viz.Msg.EditorInput(.Drag { line: line, col: col }))
+                                        } else {
+                                            .Pass
+                                        }
+                                    }
+                                    .Up { .. } => .Send(algo_viz.Msg.EditorInput(.Up)),
+                                    .Blur => .Send(algo_viz.Msg.EditorInput(.Blur)),
+                                    _ => .Pass,
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
