@@ -8,7 +8,6 @@ priv const LABEL_SIZE: f32 = 0.30
 priv const COLOR_FADE_NS: u64 = 180_000_000
 priv const BOUNCE_NS: u64 = 150_000_000
 
-@derive(Copy)
 pub struct MazeRig {
     pub tile_mesh: bloodshot.MeshId
     pub wall_mesh: bloodshot.MeshId

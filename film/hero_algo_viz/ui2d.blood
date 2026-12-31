@@ -862,8 +862,7 @@ pub fn draw_fade(mut v: ui.View<bloodshot.PreviewMsg>, t_ns: u64) {
     let p = palette()
     let u = bloodshot.ramp(t_ns, T_FADE_NS, T_END_NS - T_FADE_NS)
     if u <= 0.0 { return }
-    let root_st = v.style(ui.Style {})
-    v.stack("root", ui.Box { style: root_st, w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
+    v.stack("root", ui.Box { style: v.style(ui.Style {}), w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
         let _ = bloodshot.draw_panel(mut v, "fade", ui.Rect.new(0.0, 0.0, 960.0, 540.0), bloodshot.PanelSpec { fill: p.bg.with_alpha(u) })
     }
 }

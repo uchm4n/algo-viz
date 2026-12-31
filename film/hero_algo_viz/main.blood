@@ -3,7 +3,6 @@ namespace bloodshot.hero_algo_viz
 
 priv const BG: ui.Color = ui.Color.from_rgb(0xF7F3EEu32, 1.0)
 
-@derive(Copy)
 pub struct FilmRig {
     maze: MazeRig
 }
@@ -16,8 +15,7 @@ impl bloodshot.Painter for FilmRig {
         } else if t_ns < T_OVERLAY_NS {
             draw_overlay(mut v, mut stage, t_ns)
         } else if t_ns < T_END_NS {
-            let root_st = v.style(ui.Style {})
-            v.stack("root", ui.Box { style: root_st, w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
+            v.stack("root", ui.Box { style: v.style(ui.Style {}), w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
                 draw_maze(r.maze, t_ns, mut stage)
                 stage.set_cinema_grade(bloodshot.gpu.CinemaGrade.studio_neutral())
                 if t_ns >= T_FADE_NS {
@@ -56,7 +54,7 @@ priv fn build_scene(path: Option<str>) -> bloodshot.Scene<FilmRig> needs { std.s
 }
 
 pub fn hero_algo_viz_scene() -> bloodshot.Scene<FilmRig> needs { std.sys.Fs, bloodshot.TextHost } fails { bloodshot.Error } {
-    build_scene(.Some("target/hero_algo_viz.wav"))
+    build_scene(.Some("target/hero_algo_viz.wav"))?
 }
 
 /// Run Hero Algo Viz with explicit film CLI arguments.
