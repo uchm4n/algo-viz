@@ -1,6 +1,6 @@
 # Visualize Famous Algorithms
 
-A small macOS desktop app written in Blood that visualizes classic algorithms step by step.
+A small macOS desktop app written in Blood🩸that visualizes classic algorithms step by step.
 
 Each algorithm shows its syntax-highlighted code in Blood, Python, or JavaScript next to a live geometric animation, with a caption for the current step, play/pause and loop controls, and a speed control (0.25×–4×). Animations run once and stop on the final step unless looping is turned on. Light theme is the default; dark theme is in Settings.
 
