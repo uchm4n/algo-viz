@@ -1,0 +1,408 @@
+namespace algo_viz.shell
+
+pub enum EditorInput {
+    Text(str)
+    Key(ui.KeyIn, ui.Mods)
+    Down { line: u64, col: u64, shift: bool }
+    Drag { line: u64, col: u64 }
+    Up
+    Blur
+    DeleteSelection
+}
+
+pub fn lang_index(l: algo_viz.algos.Lang) -> u64 {
+    match l {
+        algo_viz.algos.Lang.Blood => 0u64
+        algo_viz.algos.Lang.Python => 1u64
+        algo_viz.algos.Lang.JavaScript => 2u64
+    }
+}
+
+pub fn slot_index(challenge: u64, l: algo_viz.algos.Lang) -> u64 {
+    challenge * 3u64 + lang_index(l)
+}
+
+pub fn comment_prefix(l: algo_viz.algos.Lang) -> str {
+    match l {
+        algo_viz.algos.Lang.Python => "#"
+        _ => "//"
+    }
+}
+
+pub fn editor_lines(text: str) -> Vec<str> {
+    if text.len() == 0u64 { return [""] }
+    let lines = std.text.lines(text)
+    if text.ends_with("\n") { lines.push("") }
+    lines
+}
+
+priv fn next_char(text: str, from: u64) -> u64 {
+    let n = text.len()
+    if from >= n { return n }
+    let i = from + 1u64
+    while i < n && text.byte(i) >= 128u8 && text.byte(i) < 192u8 {
+        i = i + 1u64
+    }
+    i
+}
+
+pub fn line_col_to_offset(text: str, line: u64, col: u64) -> u64 {
+    let n = text.len()
+    let start: u64 = 0
+    let current: u64 = 0
+    while current < line {
+        let nl = start
+        while nl < n && text.byte(nl) != '\n' { nl = nl + 1u64 }
+        if nl >= n { return n }
+        start = nl + 1u64
+        current = current + 1u64
+    }
+    let i = start
+    let seen: u64 = 0
+    while i < n && seen < col && text.byte(i) != '\n' {
+        i = next_char(text, i)
+        seen = seen + 1u64
+    }
+    i
+}
+
+priv fn ensure_slot(
+    mut s: algo_viz.State,
+    challenge: u64,
+    l: algo_viz.algos.Lang,
+    spec: algo_viz.challenges.ChallengeSpec,
+) {
+    let slot = slot_index(challenge, l)
+    if s.editors[slot] is .None {
+        let code = (spec.starter)(l)
+        s.editors[slot] = .Some(editor.Editor.new(code, editor.Config.default()))
+    }
+}
+
+pub fn ensure_challenge(mut s: algo_viz.State, challenge: u64) {
+    let last = slot_index(challenge, algo_viz.algos.Lang.JavaScript)
+    let need = last + 1u64
+    if s.editors.len() < need {
+        s.editors.reserve(need - s.editors.len())
+        while s.editors.len() < need { s.editors.push(.None) }
+    }
+    let specs = algo_viz.challenges.all()
+    let spec = specs[challenge]
+    ensure_slot(mut s, challenge, .Blood, spec)
+    ensure_slot(mut s, challenge, .Python, spec)
+    ensure_slot(mut s, challenge, .JavaScript, spec)
+}
+
+pub fn current_editor_text(s: algo_viz.State) -> str {
+    if s.page is .Challenge(i) {
+        let slot = slot_index(i, s.lang)
+        if slot < s.editors.len() {
+            if s.editors[slot] is .Some(ed) {
+                return ed.text()
+            }
+        }
+    }
+    ""
+}
+
+pub fn selected_text(s: algo_viz.State) -> str {
+    if s.page is .Challenge(i) {
+        let slot = slot_index(i, s.lang)
+        if slot < s.editors.len() {
+            if s.editors[slot] is .Some(ed) {
+                return ed.selected_text()
+            }
+        }
+    }
+    ""
+}
+
+priv fn editor_key(mut ed: editor.Editor, key: ui.KeyIn, mods: ui.Mods, lang: algo_viz.algos.Lang) {
+    let mod_key = mods.cmd || mods.ctrl
+    match key {
+        ui.KeyIn.Left => {
+            if mod_key {
+                ed.move_line_start(mods.shift)
+            } else if mods.opt {
+                ed.move_word_left(mods.shift)
+            } else {
+                ed.move_left(mods.shift)
+            }
+        }
+        ui.KeyIn.Right => {
+            if mod_key {
+                ed.move_line_end(mods.shift)
+            } else if mods.opt {
+                ed.move_word_right(mods.shift)
+            } else {
+                ed.move_right(mods.shift)
+            }
+        }
+        ui.KeyIn.Up => {
+            if mod_key { ed.move_doc_start(mods.shift) } else { ed.move_up(mods.shift) }
+        }
+        ui.KeyIn.Down => {
+            if mod_key { ed.move_doc_end(mods.shift) } else { ed.move_down(mods.shift) }
+        }
+        ui.KeyIn.Home => {
+            if mod_key {
+                ed.move_doc_start(mods.shift)
+            } else if !mods.opt {
+                ed.move_line_start(mods.shift)
+            }
+        }
+        ui.KeyIn.End => {
+            if mod_key {
+                ed.move_doc_end(mods.shift)
+            } else if !mods.opt {
+                ed.move_line_end(mods.shift)
+            }
+        }
+        ui.KeyIn.Backspace => {
+            if !mod_key {
+                if mods.opt { let _ = ed.delete_word_left() } else { let _ = ed.backspace() }
+            }
+        }
+        ui.KeyIn.Delete => {
+            if !mod_key {
+                if mods.opt { let _ = ed.delete_word_right() } else { let _ = ed.delete_forward() }
+            }
+        }
+        ui.KeyIn.Enter => {
+            if !mod_key { ed.newline() }
+        }
+        ui.KeyIn.Tab => {
+            if !mod_key && !mods.opt {
+                if mods.shift { let _ = ed.outdent() } else { let _ = ed.indent() }
+            }
+        }
+        ui.KeyIn.Space => {
+            if !mod_key && !mods.opt && !mods.shift { ed.insert(" ") }
+        }
+        ui.KeyIn.Char { ch } => {
+            if mod_key {
+                if ch == 97u32 {
+                    ed.select_all()
+                } else if ch == 122u32 {
+                    if mods.shift { let _ = ed.redo() } else { let _ = ed.undo() }
+                } else if ch == 47u32 {
+                    let _ = ed.toggle_comment(comment_prefix(lang))
+                }
+            }
+        }
+        _ => ()
+    }
+}
+
+priv fn apply_input(mut s: algo_viz.State, mut ed: editor.Editor, move input: EditorInput) {
+    match move input {
+        EditorInput.Text(t) => ed.insert(t)
+        EditorInput.Key(k, mods) => editor_key(mut ed, k, mods, s.lang)
+        EditorInput.Down { line, col, shift } => {
+            let text = ed.text()
+            let off = line_col_to_offset(text, line, col)
+            if shift {
+                let a = ed.anchor()
+                ed.select(a, off)
+            } else {
+                ed.set_cursor(off)
+            }
+            s.dragging = true
+        }
+        EditorInput.Drag { line, col } => {
+            if s.dragging {
+                let text = ed.text()
+                let off = line_col_to_offset(text, line, col)
+                let a = ed.anchor()
+                ed.select(a, off)
+            }
+        }
+        EditorInput.Up => s.dragging = false
+        EditorInput.Blur => s.dragging = false
+        EditorInput.DeleteSelection => {
+            let (a, b) = ed.selection()
+            if a != b { let _ = ed.backspace() }
+        }
+    }
+}
+
+pub fn editor_input(mut s: algo_viz.State, move input: EditorInput) {
+    if s.page is .Challenge(i) {
+        let slot = slot_index(i, s.lang)
+        if slot < s.editors.len() {
+            let old = std.mem.replace(mut s.editors[slot], .None)
+            match move old {
+                .Some(ed) => {
+                    apply_input(mut s, mut ed, move input)
+                    s.editors[slot] = .Some(move ed)
+                }
+                .None => ()
+            }
+        }
+    }
+}
+
+pub fn editor_input_host(mut s: algo_viz.State, move input: EditorInput) needs { ui.WindowHost } {
+    match move input {
+        EditorInput.Key(ui.KeyIn.Char { ch }, mods)
+            if (mods.cmd || mods.ctrl) && (ch == 99u32 || ch == 120u32 || ch == 118u32) => {
+            if ch == 118u32 {
+                if ui.engine.host_clipboard_read(s.host) is .Some(pasted) {
+                    editor_input(mut s, .Text(pasted))
+                }
+            } else {
+                let text = selected_text(s)
+                if text.len() > 0u64 {
+                    let _ = ui.engine.host_clipboard_write(s.host, text)
+                    if ch == 120u32 { editor_input(mut s, .DeleteSelection) }
+                }
+            }
+        }
+        EditorInput.Text(t) => editor_input(mut s, .Text(t.clone()))
+        EditorInput.Key(k, mods) => editor_input(mut s, .Key(k, mods))
+        EditorInput.Down { line, col, shift } => editor_input(mut s, .Down { line: line, col: col, shift: shift })
+        EditorInput.Drag { line, col } => editor_input(mut s, .Drag { line: line, col: col })
+        EditorInput.Up => editor_input(mut s, .Up)
+        EditorInput.Blur => editor_input(mut s, .Blur)
+        EditorInput.DeleteSelection => editor_input(mut s, .DeleteSelection)
+    }
+}
+
+test "editor helpers map lines and slots" {
+    assert lang_index(.Blood) == 0u64 && lang_index(.Python) == 1u64 && lang_index(.JavaScript) == 2u64
+    assert slot_index(2u64, .Python) == 7u64
+    assert line_col_to_offset("", 0u64, 0u64) == 0u64
+    assert line_col_to_offset("a\nbc", 0u64, 0u64) == 0u64
+    assert line_col_to_offset("a\nbc", 0u64, 1u64) == 1u64
+    assert line_col_to_offset("a\nbc", 1u64, 0u64) == 2u64
+    assert line_col_to_offset("a\nbc", 1u64, 2u64) == 4u64
+    assert line_col_to_offset("a\nbc", 1u64, 99u64) == 4u64
+    assert line_col_to_offset("a\nbc", 9u64, 0u64) == 4u64
+    assert line_col_to_offset("é\nx", 0u64, 1u64) == 2u64
+    assert comment_prefix(.Blood) == "//" && comment_prefix(.Python) == "#" && comment_prefix(.JavaScript) == "//"
+    let e0 = editor_lines("")
+    assert e0.len() == 1u64 && e0[0] == ""
+    let e1 = editor_lines("a\n")
+    assert e1.len() == 2u64 && e1[0] == "a" && e1[1] == ""
+    let e2 = editor_lines("a\nb")
+    assert e2.len() == 2u64 && e2[1] == "b"
+}
+
+test "challenge editors initialize from starters and preserve edits" {
+    let s = algo_viz.State {}
+    algo_viz.apply(mut s, algo_viz.Msg.Challenge(0u64))
+    assert s.page is .Challenge(0u64)
+    assert s.editors.len() >= 3u64
+    assert current_editor_text(s) == (algo_viz.challenges.all()[0u64].starter)(.Blood)
+    editor_input(mut s, .Text("x"))
+    assert current_editor_text(s).starts_with("x")
+    algo_viz.apply(mut s, algo_viz.Msg.SetLang(.Python))
+    assert current_editor_text(s) == (algo_viz.challenges.all()[0u64].starter)(.Python)
+    algo_viz.apply(mut s, algo_viz.Msg.SetLang(.Blood))
+    assert current_editor_text(s).starts_with("x")
+    algo_viz.apply(mut s, algo_viz.Msg.Challenge(99u64))
+    assert s.page is .Challenge(0u64)
+    algo_viz.apply(mut s, algo_viz.Msg.Challenge(1u64))
+    assert s.page is .Challenge(1u64)
+    assert s.editors.len() >= 6u64
+    assert current_editor_text(s) == (algo_viz.challenges.all()[1u64].starter)(.Blood)
+}
+
+test "editor input types, deletes, selects and undoes" {
+    let s = algo_viz.State {}
+    editor_input(mut s, .Text("ignored"))
+    assert current_editor_text(s) == "" && s.editors.len() == 0u64
+    algo_viz.apply(mut s, algo_viz.Msg.Challenge(0u64))
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    assert selected_text(s) == (algo_viz.challenges.all()[0u64].starter)(.Blood)
+    editor_input(mut s, .Text("abc"))
+    assert current_editor_text(s) == "abc"
+    editor_input(mut s, .Key(.Backspace, ui.Mods {}))
+    assert current_editor_text(s) == "ab"
+    editor_input(mut s, .Key(.Left, ui.Mods {}))
+    editor_input(mut s, .Key(.Delete, ui.Mods {}))
+    assert current_editor_text(s) == "a"
+    editor_input(mut s, .Key(.Char { ch: 'z' }, ui.Mods { cmd: true }))
+    assert current_editor_text(s) == "ab"
+    editor_input(mut s, .Key(.Char { ch: 'z' }, ui.Mods { cmd: true, shift: true }))
+    assert current_editor_text(s) == "a"
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("hello"))
+    editor_input(mut s, .Key(.Char { ch: 'z' }, ui.Mods { cmd: true }))
+    assert current_editor_text(s) == "a"
+    editor_input(mut s, .Key(.Char { ch: 'z' }, ui.Mods { cmd: true, shift: true }))
+    assert current_editor_text(s) == "hello"
+}
+
+test "empty text and multiline insertion stay safe" {
+    let s = algo_viz.State {}
+    algo_viz.apply(mut s, algo_viz.Msg.Challenge(0u64))
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .DeleteSelection)
+    assert current_editor_text(s) == ""
+    editor_input(mut s, .Key(.Backspace, ui.Mods {}))
+    editor_input(mut s, .Key(.Delete, ui.Mods {}))
+    editor_input(mut s, .Key(.Left, ui.Mods {}))
+    editor_input(mut s, .Key(.Right, ui.Mods {}))
+    assert current_editor_text(s) == ""
+    editor_input(mut s, .Text("a\nb"))
+    assert current_editor_text(s) == "a\nb"
+}
+
+test "editor keys do blocks, comments, indent and selection" {
+    let s = algo_viz.State {}
+    algo_viz.apply(mut s, algo_viz.Msg.Challenge(0u64))
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("x\ny"))
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Key(.Char { ch: '/' }, ui.Mods { cmd: true }))
+    assert current_editor_text(s) == "// x\n// y"
+    editor_input(mut s, .Key(.Char { ch: '/' }, ui.Mods { cmd: true }))
+    assert current_editor_text(s) == "x\ny"
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Key(.Tab, ui.Mods {}))
+    assert current_editor_text(s) == "    x\n    y"
+    editor_input(mut s, .Key(.Tab, ui.Mods { shift: true }))
+    assert current_editor_text(s) == "x\ny"
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("if x {"))
+    editor_input(mut s, .Key(.Enter, ui.Mods {}))
+    assert current_editor_text(s) == "if x {\n    "
+    algo_viz.apply(mut s, algo_viz.Msg.SetLang(.Python))
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("a\nb"))
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Key(.Char { ch: '/' }, ui.Mods { cmd: true }))
+    assert current_editor_text(s) == "# a\n# b"
+    editor_input(mut s, .Key(.Char { ch: 'z' }, ui.Mods { cmd: true }))
+    assert current_editor_text(s) == "a\nb"
+}
+
+test "mouse selection and delete selection" {
+    let s = algo_viz.State {}
+    algo_viz.apply(mut s, algo_viz.Msg.Challenge(0u64))
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("abc\ndef"))
+    editor_input(mut s, .Down { line: 1u64, col: 2u64, shift: false })
+    assert selected_text(s) == ""
+    editor_input(mut s, .Drag { line: 0u64, col: 1u64 })
+    assert selected_text(s) == "bc\nde"
+    editor_input(mut s, .Up)
+    editor_input(mut s, .Drag { line: 0u64, col: 0u64 })
+    assert selected_text(s) == "bc\nde"
+    editor_input(mut s, .DeleteSelection)
+    assert current_editor_text(s) == "af"
+}
+
+test "clipboard host wrapper delegates normal input" {
+    provide { ui.WindowHost } {
+        let s = algo_viz.State {}
+        algo_viz.apply(mut s, algo_viz.Msg.Challenge(0u64))
+        editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+        editor_input_host(mut s, .Text("xy"))
+        assert current_editor_text(s) == "xy"
+        editor_input_host(mut s, .Key(.Char { ch: 'c' }, ui.Mods { cmd: true }))
+        editor_input_host(mut s, .Key(.Char { ch: 'v' }, ui.Mods { cmd: true }))
+        assert current_editor_text(s) == "xy"
+    }
+}

@@ -1,10 +1,13 @@
 namespace algo_viz
 
-@derive(Copy)
+@derive(Copy, Eq)
+pub enum Page { Learn, Settings, Challenge(u64) }
+
 pub enum Msg {
     Open
     Close
     Select(u64)
+    Challenge(u64)
     Settings
     SetTheme(ui.tokens.Theme)
     SetLang(algo_viz.algos.Lang)
@@ -12,12 +15,13 @@ pub enum Msg {
     TogglePlay
     ToggleLoop
     Tick
+    Run
+    EditorInput(algo_viz.shell.EditorInput)
 }
 
-@derive(Copy)
 pub struct State {
     open: bool = true
-    settings: bool = false
+    page: Page = .Learn
     algo: u64 = 0
     lang: algo_viz.algos.Lang = .Blood
     theme: ui.tokens.Theme = .Light
@@ -25,6 +29,11 @@ pub struct State {
     step: u64 = 0
     playing: bool = true
     looping: bool = false
+    editors: Vec<Option<editor.Editor>> = []
+    dragging: bool = false
+    outcome: algo_viz.shell.Outcome = .NotRun
+    output: str = ""
+    host: u64 = 0
 }
 
 pub fn tick_ms(speed: f32) -> i64 {
@@ -39,17 +48,36 @@ pub fn apply(mut s: State, move msg: Msg) {
         Msg.Select(i) => {
             let specs = algo_viz.algos.all()
             if i < specs.len() {
+                s.page = .Learn
                 s.algo = i
-                s.settings = false
                 s.step = 0u64
                 s.playing = true
             }
         }
+        Msg.Challenge(i) => {
+            let specs = algo_viz.challenges.all()
+            if i < specs.len() {
+                s.page = .Challenge(i)
+                algo_viz.shell.ensure_challenge(mut s, i)
+                s.outcome = .NotRun
+                s.output = ""
+                s.dragging = false
+            }
+        }
         Msg.Settings => {
-            s.settings = true
+            s.page = .Settings
+            s.dragging = false
         }
         Msg.SetTheme(t) => s.theme = t
-        Msg.SetLang(l) => s.lang = l
+        Msg.SetLang(l) => {
+            s.lang = l
+            if s.page is .Challenge(i) {
+                s.outcome = .NotRun
+                s.output = ""
+                s.dragging = false
+                algo_viz.shell.ensure_challenge(mut s, i)
+            }
+        }
         Msg.SetSpeed(v) => s.speed = v
         Msg.TogglePlay => {
             if s.playing {
@@ -63,7 +91,7 @@ pub fn apply(mut s: State, move msg: Msg) {
         }
         Msg.ToggleLoop => s.looping = !s.looping
         Msg.Tick => {
-            if !s.settings && s.playing {
+            if (s.page is .Learn) && s.playing {
                 let specs = algo_viz.algos.all()
                 let count = (specs[s.algo].step_count)()
                 if count > 0u64 {
@@ -80,6 +108,8 @@ pub fn apply(mut s: State, move msg: Msg) {
                 }
             }
         }
+        Msg.Run => ()
+        Msg.EditorInput(input) => algo_viz.shell.editor_input(mut s, move input)
     }
 }
 
@@ -108,10 +138,10 @@ fn draw(_w: Win, s: State, mut v: ui.View<Msg>) {
                 h: .Fill
                 pad: ui.Insets { left: 32.0, top: 78.0, right: 32.0, bottom: 24.0 }
             }) { mut v =>
-                if s.settings {
-                    algo_viz.shell.settings_page(s, mut v)
-                } else {
-                    algo_viz.shell.algo_page(s, mut v)
+                match s.page {
+                    Page.Settings => algo_viz.shell.settings_page(s, mut v)
+                    Page.Challenge(_) => algo_viz.shell.challenge_page(s, mut v)
+                    Page.Learn => algo_viz.shell.algo_page(s, mut v)
                 }
             }
             v.row("bar", ui.Box {
@@ -151,7 +181,7 @@ test "state defaults and transitions" {
     assert s.lang is .Blood
     assert s.algo == 0u64
     assert s.speed == 1.0
-    assert s.open && !s.settings
+    assert s.open && s.page is .Learn
     assert s.step == 0u64
     assert s.playing && !s.looping
     apply(mut s, Msg.Open)
@@ -160,14 +190,14 @@ test "state defaults and transitions" {
     assert !s.open
     apply(mut s, Msg.Open)
     apply(mut s, Msg.Select(0u64))
-    assert s.open && !s.settings && s.algo == 0u64 && s.step == 0u64
+    assert s.open && !(s.page is .Settings) && s.algo == 0u64 && s.step == 0u64
     apply(mut s, Msg.Settings)
-    assert s.settings && s.open
+    assert (s.page is .Settings) && s.open
     let frozen = s.step
     apply(mut s, Msg.Tick)
     assert s.step == frozen
     apply(mut s, Msg.Select(0u64))
-    assert !s.settings && s.playing
+    assert !(s.page is .Settings) && s.playing
     for _ in 0..29u64 { apply(mut s, Msg.Tick) }
     assert s.step == 29u64 && s.playing
     apply(mut s, Msg.Tick)
@@ -229,10 +259,33 @@ test "drawer folds only on close" {
     apply(mut s, Msg.Select(2u64))
     assert s.open && s.algo == 2u64
     apply(mut s, Msg.Settings)
-    assert s.open && s.settings
+    assert s.open && s.page is .Settings
     apply(mut s, Msg.Select(0u64))
-    assert s.open && !s.settings
+    assert s.open && !(s.page is .Settings)
     apply(mut s, Msg.Close)
+    assert !s.open
+}
+
+test "challenge page transitions and drawer stays open" {
+    let s = algo_viz.State {}
+    algo_viz.apply(mut s, algo_viz.Msg.Challenge(0u64))
+    assert s.page is .Challenge(0u64) && s.open && s.outcome is .NotRun && s.output == ""
+    algo_viz.apply(mut s, algo_viz.Msg.Tick)
+    assert s.step == 0u64
+    s.outcome = .Passed
+    s.output = "ok 1"
+    algo_viz.apply(mut s, algo_viz.Msg.SetLang(.Python))
+    assert s.lang is .Python && s.page is .Challenge(0u64)
+    assert s.outcome is .NotRun && s.output == ""
+    algo_viz.apply(mut s, algo_viz.Msg.Select(2u64))
+    assert s.page is .Learn && s.algo == 2u64 && s.open
+    algo_viz.apply(mut s, algo_viz.Msg.Settings)
+    assert s.page is .Settings && s.open
+    algo_viz.apply(mut s, algo_viz.Msg.Challenge(1u64))
+    assert s.page is .Challenge(1u64) && s.outcome is .NotRun
+    algo_viz.apply(mut s, algo_viz.Msg.Challenge(99u64))
+    assert s.page is .Challenge(1u64)
+    algo_viz.apply(mut s, algo_viz.Msg.Close)
     assert !s.open
 }
 

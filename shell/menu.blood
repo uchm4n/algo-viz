@@ -32,6 +32,24 @@ priv fn drawer_item<Msg>(
     v.button_box(key, label, .Fill, .Fixed { pt: 32.0 }, st, move msg)
 }
 
+priv fn section_heading<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    theme: ui.tokens.Theme,
+) {
+    let t = match theme {
+        ui.tokens.Theme.Light => ui.Theme.light()
+        ui.tokens.Theme.Dark => ui.Theme.dark()
+    }
+    let st = v.style(ui.Style {
+        color: .Some(t.muted)
+        font: ui.Font.sized(11.0, ui.FACE_SEMIBOLD)
+        pad: ui.Insets { left: 12.0, top: 0.0, right: 0.0, bottom: 0.0 }
+    })
+    v.text(key, label, st)
+}
+
 pub fn menu(s: algo_viz.State, mut v: ui.View<algo_viz.Msg>) {
     let t = match s.theme {
         ui.tokens.Theme.Light => ui.Theme.light()
@@ -45,6 +63,10 @@ pub fn menu(s: algo_viz.State, mut v: ui.View<algo_viz.Msg>) {
         border: .Some(t.subtle.with_alpha(0.35))
         clip_children: true
     })
+    let active_challenge: Option<u64> = match s.page {
+        algo_viz.Page.Challenge(id) => .Some(id)
+        _ => .None
+    }
     v.col("menu", ui.Box { w: .Fixed { pt: w }, h: .Fill, style: panel_st }) { mut v =>
         v.spring_size()
         if s.open {
@@ -57,14 +79,22 @@ pub fn menu(s: algo_viz.State, mut v: ui.View<algo_viz.Msg>) {
             }) { mut v =>
                 v.text("title", "Menu", title_st)
                 v.col("nav", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
+                    section_heading(mut v, "heading-learn", "Learn", s.theme)
                     let specs = algo_viz.algos.all()
                     for i in 0..specs.len() {
-                        let active = i == s.algo && !s.settings
+                        let active = i == s.algo && (s.page is .Learn)
                         drawer_item(mut v, "item-${i}", specs[i].title, active, s.theme, algo_viz.Msg.Select(i))
+                    }
+                    v.spacer("section-gap", .Fill, .Fixed { pt: 8.0 })
+                    section_heading(mut v, "heading-challenges", "Challenges", s.theme)
+                    let cs = algo_viz.challenges.all()
+                    for i in 0..cs.len() {
+                        let active = if active_challenge is .Some(id) { id == i } else { false }
+                        drawer_item(mut v, "challenge-${i}", cs[i].title, active, s.theme, algo_viz.Msg.Challenge(i))
                     }
                     v.spacer("grow", .Fill, .Fill)
                     ui.kit.divider_h(mut v, "sep", s.theme)
-                    drawer_item(mut v, "settings", "Settings", s.settings, s.theme, algo_viz.Msg.Settings)
+                    drawer_item(mut v, "settings", "Settings", s.page is .Settings, s.theme, algo_viz.Msg.Settings)
                 }
             }
         }

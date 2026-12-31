@@ -1,0 +1,57 @@
+namespace algo_viz.shell
+
+pub fn challenge_page(s: algo_viz.State, mut v: ui.View<algo_viz.Msg>) {
+    let p = algo_viz.shell.palette(s.theme)
+    let .Challenge(idx) = s.page else { return }
+    let specs = algo_viz.challenges.all()
+    let spec = specs[idx]
+    let code = (spec.starter)(s.lang)
+    v.col("challenge-page", ui.Box { w: .Fill, h: .Fill, gap: 12.0 }) { mut v =>
+        let title_st = v.style(ui.Style { color: .Some(p.ink), font: ui.Font.sized(22.0, ui.FACE_SEMIBOLD) })
+        let prompt_st = v.style(ui.Style { color: .Some(p.muted), font: ui.Font.sized(13.0, ui.FACE_REGULAR) })
+        v.text("title", spec.title, title_st)
+        v.text("prompt", spec.prompt, prompt_st)
+        v.col("starter-panel", ui.Box { w: .Fill, h: .Fill, gap: 10.0 }) { mut v =>
+            let labels: [str; 3] = [
+                algo_viz.algos.lang_label(.Blood),
+                algo_viz.algos.lang_label(.Python),
+                algo_viz.algos.lang_label(.JavaScript),
+            ]
+            let active = algo_viz.shell.lang_index(s.lang)
+            ui.kit.tabs(mut v, "lang", labels, active, .Pill, s.theme, { i => algo_viz.Msg.SetLang(algo_viz.algos.lang_at(i)) })
+            let panel_st = v.style(ui.Style { bg: .Some(p.surface), border_w: 1.0, border: .Some(p.line), radius: 8.0 })
+            v.col("starter-box", ui.Box { w: .Fill, h: .Fill, style: panel_st }) { mut v =>
+                v.scroll("starter-scroll", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(16.0) }) { mut v =>
+                    let mono = ui.Font.sized(12.0, ui.FACE_MONO)
+                    let lines = algo_viz.shell.editor_lines(code)
+                    let lexer = syntax.start(algo_viz.shell.lang_hint(s.lang))
+                    let spans: Vec<syntax.Span> = []
+                    v.col("lines", ui.Box { w: .Fill, h: .Hug, gap: 3.0 }) { mut v =>
+                        for i in 0..lines.len() {
+                            let raw = lines[i]
+                            if raw.len() == 0u64 {
+                                let blank_st = v.style(ui.Style { color: .Some(p.ink), font: mono, text_trim: .Cap })
+                                v.text("ln-${i}", " ", blank_st)
+                            } else {
+                                syntax.lex_line(mut lexer, raw, mut spans)
+                                v.row("ln-${i}", ui.Box { w: .Fill, h: .Hug, gap: 0.0 }) { mut v =>
+                                    for j in 0..spans.len() {
+                                        let sp = spans[j]
+                                        let piece: str = raw[sp.start..sp.end].clone()
+                                        let st = v.style(ui.Style {
+                                            color: .Some(algo_viz.shell.tone_color(sp.tone, p))
+                                            font: mono
+                                            text_trim: .Cap
+                                        })
+                                        let pw = v.measure_text(piece, mono)
+                                        v.text_box("sp-${j}", piece, .Fixed { pt: pw }, .Hug, st)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
