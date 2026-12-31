@@ -1,0 +1,152 @@
+namespace algo_viz.shell
+
+@derive(Copy, Eq)
+pub enum Outcome { NotRun, Passed, Failed, Error }
+
+pub struct RunResult {
+    pub outcome: Outcome
+    pub output: str
+}
+
+pub fn program_for(l: algo_viz.algos.Lang) -> str {
+    match l {
+        algo_viz.algos.Lang.Blood => "blood"
+        algo_viz.algos.Lang.Python => "python3"
+        algo_viz.algos.Lang.JavaScript => "node"
+    }
+}
+
+pub fn extension_for(l: algo_viz.algos.Lang) -> str {
+    match l {
+        algo_viz.algos.Lang.Blood => "blood"
+        algo_viz.algos.Lang.Python => "py"
+        algo_viz.algos.Lang.JavaScript => "js"
+    }
+}
+
+pub fn args_for(l: algo_viz.algos.Lang, path: str) -> Vec<str> {
+    match l {
+        algo_viz.algos.Lang.Blood => ["run", "--dev", path.clone()]
+        _ => [path.clone()]
+    }
+}
+
+pub fn temp_path(l: algo_viz.algos.Lang, stamp: u64) -> str {
+    "/tmp/algo_viz_challenge_${stamp}.${extension_for(l)}"
+}
+
+pub fn source_with_harness(code: str, harness: str) -> str {
+    "${code}\n${harness}"
+}
+
+pub fn combine_output(stdout: str, stderr: str) -> str {
+    if stdout.len() == 0u64 {
+        stderr.clone()
+    } else if stderr.len() == 0u64 {
+        stdout.clone()
+    } else {
+        "${stdout}\n${stderr}"
+    }
+}
+
+pub fn timeout_output(stdout: str, stderr: str) -> str {
+    let combined = combine_output(stdout, stderr)
+    if combined.len() == 0u64 {
+        "Timed out after 3 seconds"
+    } else {
+        "Timed out after 3 seconds\n${combined}"
+    }
+}
+
+pub fn run_code(l: algo_viz.algos.Lang, code: str, harness: str) -> RunResult needs { std.sys.Process, std.sys.Fs } {
+    let path = temp_path(l, std.perf.now_ns())
+    let _ = try { std.sys.write_text(path, source_with_harness(code, harness))? } catch {
+        e => return RunResult { outcome: .Error, output: "Could not write temp file: ${e}" }
+    }
+    defer { std.sys.Fs.remove(path) ?? () }
+    let program = program_for(l)
+    let cmd = std.sys.command(program)
+    let args = args_for(l, path)
+    for a in args {
+        cmd.args.push(a.clone())
+    }
+    cmd.cwd = "/tmp"
+    cmd.timeout_ns = 3_000_000_000u64
+    let output = try { std.sys.Process.run_status(cmd)? } catch {
+        e => {
+            if e.kind is std.sys.IoKind.TimedOut {
+                return RunResult { outcome: .Error, output: timeout_output("", "") }
+            }
+            return RunResult { outcome: .Error, output: "Could not run ${program}: ${e}" }
+        }
+    }
+    if output.timed_out {
+        return RunResult { outcome: .Error, output: timeout_output(output.stdout, output.stderr) }
+    }
+    let text = combine_output(output.stdout, output.stderr)
+    let shown = if text.len() == 0u64 { "No output." } else { text }
+    let outcome = match output.status {
+        std.sys.Exit.Code { code: 0u8 } => Outcome.Passed
+        _ => Outcome.Failed
+    }
+    RunResult { outcome: outcome, output: shown }
+}
+
+test "runner helpers build commands and paths" {
+    assert program_for(.Blood) == "blood"
+    assert program_for(.Python) == "python3"
+    assert program_for(.JavaScript) == "node"
+    assert extension_for(.Blood) == "blood"
+    assert extension_for(.Python) == "py"
+    assert extension_for(.JavaScript) == "js"
+    assert temp_path(.Python, 42u64) == "/tmp/algo_viz_challenge_42.py"
+    assert temp_path(.Blood, 7u64) == "/tmp/algo_viz_challenge_7.blood"
+    let a = args_for(.Blood, "/tmp/x.blood")
+    assert a.len() == 3u64 && a[0] == "run" && a[1] == "--dev" && a[2] == "/tmp/x.blood"
+    let p = args_for(.Python, "/tmp/x.py")
+    assert p.len() == 1u64 && p[0] == "/tmp/x.py"
+    let j = args_for(.JavaScript, "/tmp/x.js")
+    assert j.len() == 1u64 && j[0] == "/tmp/x.js"
+    assert source_with_harness("a", "b") == "a\nb"
+    assert combine_output("out", "") == "out"
+    assert combine_output("", "err") == "err"
+    assert combine_output("out", "err") == "out\nerr"
+    assert combine_output("", "") == ""
+    assert timeout_output("", "") == "Timed out after 3 seconds"
+    assert timeout_output("out", "err") == "Timed out after 3 seconds\nout\nerr"
+}
+
+const PY_OK_CODE: str = r#"def f(x):
+    return x + 1
+"#
+const PY_OK_HARNESS: str = r#"import sys
+if f(1) == 2:
+    print('ok 1')
+    sys.exit(0)
+print('FAIL 1')
+sys.exit(1)
+"#
+
+test "python runner reports pass, fail, and errors" {
+    provide { std.sys.SystemProcess, std.sys.SystemFs } {
+        let passed = run_code(.Python, PY_OK_CODE, PY_OK_HARNESS)
+        assert passed.outcome is .Passed
+        assert passed.output.contains("ok 1")
+        let bad = run_code(.Python, "def f(x):\n    return x\n", PY_OK_HARNESS)
+        assert bad.outcome is .Failed
+        assert bad.output.contains("FAIL 1")
+        let broken = run_code(.Python, "def f(:\n", PY_OK_HARNESS)
+        assert broken.outcome is .Failed
+        assert broken.output.len() > 0u64
+        let silent = run_code(.Python, "x = 1\n", "")
+        assert silent.outcome is .Passed && silent.output == "No output."
+    }
+}
+
+test "python runner reports a timeout as a timeout error" {
+    provide { std.sys.SystemProcess, std.sys.SystemFs } {
+        let timed = run_code(.Python, "x = 1\n", "import time\ntime.sleep(10)\n")
+        assert timed.outcome is .Error
+        assert timed.output == "Timed out after 3 seconds"
+    }
+}
