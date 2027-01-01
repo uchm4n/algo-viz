@@ -90,28 +90,29 @@ pub fn menu(s: algo_viz.State, mut v: ui.View<algo_viz.Msg>) {
                 pad: ui.Insets { left: 16.0, top: 48.0, right: 16.0, bottom: 16.0 }
             }) { mut v =>
                 v.text("title", "Menu", title_st)
-                v.col("nav", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
-                    section_toggle(mut v, "heading-learn", "Learn", s.learn_open, s.theme, algo_viz.Msg.ToggleLearn)
-                    if s.learn_open {
-                        let specs = algo_viz.algos.all()
-                        for i in 0..specs.len() {
-                            let active = i == s.algo && (s.page is .Learn)
-                            drawer_item(mut v, "item-${i}", specs[i].title, active, s.theme, algo_viz.Msg.Select(i))
+                v.scroll("nav-scroll", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                    v.col("nav-list", ui.Box { w: .Fill, h: .Hug, gap: 6.0 }) { mut v =>
+                        section_toggle(mut v, "heading-learn", "Learn", s.learn_open, s.theme, algo_viz.Msg.ToggleLearn)
+                        if s.learn_open {
+                            let specs = algo_viz.algos.all()
+                            for i in 0..specs.len() {
+                                let active = i == s.algo && (s.page is .Learn)
+                                drawer_item(mut v, "item-${i}", specs[i].title, active, s.theme, algo_viz.Msg.Select(i))
+                            }
+                        }
+                        v.spacer("section-gap", .Fill, .Fixed { pt: 4.0 })
+                        section_toggle(mut v, "heading-challenges", "Challenges", s.challenges_open, s.theme, algo_viz.Msg.ToggleChallenges)
+                        if s.challenges_open {
+                            let cs = algo_viz.challenges.all()
+                            for i in 0..cs.len() {
+                                let active = if active_challenge is .Some(id) { id == i } else { false }
+                                drawer_item(mut v, "challenge-${i}", cs[i].title, active, s.theme, algo_viz.Msg.Challenge(i))
+                            }
                         }
                     }
-                    v.spacer("section-gap", .Fill, .Fixed { pt: 4.0 })
-                    section_toggle(mut v, "heading-challenges", "Challenges", s.challenges_open, s.theme, algo_viz.Msg.ToggleChallenges)
-                    if s.challenges_open {
-                        let cs = algo_viz.challenges.all()
-                        for i in 0..cs.len() {
-                            let active = if active_challenge is .Some(id) { id == i } else { false }
-                            drawer_item(mut v, "challenge-${i}", cs[i].title, active, s.theme, algo_viz.Msg.Challenge(i))
-                        }
-                    }
-                    v.spacer("grow", .Fill, .Fill)
-                    ui.kit.divider_h(mut v, "sep", s.theme)
-                    drawer_item(mut v, "settings", "Settings", s.page is .Settings, s.theme, algo_viz.Msg.Settings)
                 }
+                ui.kit.divider_h(mut v, "sep", s.theme)
+                drawer_item(mut v, "settings", "Settings", s.page is .Settings, s.theme, algo_viz.Msg.Settings)
             }
         }
     }

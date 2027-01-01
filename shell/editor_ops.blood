@@ -37,7 +37,7 @@ pub fn editor_lines(text: str) -> Vec<str> {
     lines
 }
 
-priv fn next_char(text: str, from: u64) -> u64 {
+pub fn next_char(text: str, from: u64) -> u64 {
     let n = text.len()
     if from >= n { return n }
     let i = from + 1u64
@@ -229,6 +229,7 @@ priv fn apply_input(mut s: algo_viz.State, mut ed: editor.Editor, move input: Ed
 
 pub fn editor_input(mut s: algo_viz.State, move input: EditorInput) {
     if s.page is .Challenge(i) {
+        s.caret_on = true
         let slot = slot_index(i, s.lang)
         if slot < s.editors.len() {
             let old = std.mem.replace(mut s.editors[slot], .None)

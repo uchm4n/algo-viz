@@ -5,6 +5,165 @@ const MIN_PANE_W: f32 = 220.0
 const DRAWER_W: f32 = 260.0
 const PAGE_PAD_X: f32 = 32.0
 const PROBLEM_H: f32 = 150.0
+const OUTPUT_ROW_H: f32 = 18.0
+const OUTPUT_ROW_GAP: f32 = 3.0
+const OUTPUT_STEP: f32 = 21.0
+const OUTPUT_SEL_H: f32 = 16.0
+
+@derive(Copy)
+pub enum OutputInput {
+    Down { line: u64, col: u64, shift: bool }
+    Drag { line: u64, col: u64 }
+    Up
+}
+
+@derive(Copy)
+struct OutputRow {
+    line: u64
+    start_col: u64
+    a: u64
+    b: u64
+    chars: u64
+    line_start_off: u64
+    last_of_line: bool
+}
+
+pub fn output_selection_range(a: u64, b: u64) -> (u64, u64) {
+    if a <= b { (a, b) } else { (b, a) }
+}
+
+pub fn selected_output_text(s: algo_viz.State) -> str {
+    let (a, b) = output_selection_range(s.output_sel_anchor, s.output_sel_caret)
+    let n = s.output.len()
+    if a >= b || a >= n { return "" }
+    let end: u64 = if b > n { n } else { b }
+    s.output[a..end].clone()
+}
+
+pub fn output_select_all(mut s: algo_viz.State) {
+    s.output_sel_anchor = 0u64
+    s.output_sel_caret = s.output.len()
+    s.output_dragging = false
+}
+
+pub fn clear_output_selection(mut s: algo_viz.State) {
+    s.output_sel_anchor = 0u64
+    s.output_sel_caret = 0u64
+    s.output_dragging = false
+}
+
+pub fn output_input(mut s: algo_viz.State, move input: OutputInput) {
+    match move input {
+        OutputInput.Down { line, col, shift } => {
+            let off = line_col_to_offset(s.output, line, col)
+            if shift {
+                s.output_sel_caret = off
+            } else {
+                s.output_sel_anchor = off
+                s.output_sel_caret = off
+            }
+            s.output_dragging = true
+        }
+        OutputInput.Drag { line, col } => {
+            if s.output_dragging {
+                s.output_sel_caret = line_col_to_offset(s.output, line, col)
+            }
+        }
+        OutputInput.Up => s.output_dragging = false
+    }
+}
+
+pub fn copy_output(s: algo_viz.State) needs { ui.WindowHost } {
+    let text = selected_output_text(s)
+    if text.len() > 0u64 {
+        let _ = ui.engine.host_clipboard_write(s.host, text)
+    }
+}
+
+priv fn output_chunk_end(text: str, from: u64, max_chars: u64) -> u64 {
+    let i: u64 = from
+    let seen: u64 = 0
+    let n = text.len()
+    while i < n && seen < max_chars {
+        i = next_char(text, i)
+        seen = seen + 1u64
+    }
+    i
+}
+
+priv fn output_chunk_chars(text: str, a: u64, b: u64) -> u64 {
+    let i: u64 = a
+    let count: u64 = 0
+    while i < b {
+        i = next_char(text, i)
+        count = count + 1u64
+    }
+    count
+}
+
+priv fn build_output_rows(output: str, max_cols: u64) -> Vec<OutputRow> {
+    let rows: Vec<OutputRow> = []
+    let lines = std.text.lines(output)
+    let line_start_off: u64 = 0
+    let cols: u64 = if max_cols < 1u64 { 1u64 } else { max_cols }
+    for i in 0..lines.len() {
+        let raw = lines[i]
+        let raw_len = raw.len()
+        if raw_len == 0u64 {
+            rows.push(OutputRow {
+                line: i
+                start_col: 0u64
+                a: 0u64
+                b: 0u64
+                chars: 0u64
+                line_start_off: line_start_off
+                last_of_line: true
+            })
+        } else {
+            let a: u64 = 0u64
+            let start_col: u64 = 0u64
+            while a < raw_len {
+                let b = output_chunk_end(raw, a, cols)
+                let chars = output_chunk_chars(raw, a, b)
+                let last = b >= raw_len
+                rows.push(OutputRow {
+                    line: i
+                    start_col: start_col
+                    a: a
+                    b: b
+                    chars: chars
+                    line_start_off: line_start_off
+                    last_of_line: last
+                })
+                start_col = start_col + chars
+                a = b
+            }
+        }
+        line_start_off = line_start_off + raw_len + 1u64
+    }
+    rows
+}
+
+priv fn output_pos(rows: Vec<OutputRow>, x: f32, y: f32, char_w: f32) -> (u64, u64) {
+    if rows.len() == 0u64 { return (0u64, 0u64) }
+    let raw_row = (y / OUTPUT_STEP).to_i64()
+    let idx: u64 = if raw_row < 0 {
+        0u64
+    } else {
+        let ri = raw_row.to_u64()
+        if ri >= rows.len() { rows.len() - 1u64 } else { ri }
+    }
+    let r = rows[idx]
+    if char_w <= 0.0 { return (r.line, r.start_col) }
+    let raw_col = (x / char_w + 0.5).to_i64()
+    let local: u64 = if raw_col < 0 {
+        0u64
+    } else {
+        let c = raw_col.to_u64()
+        if c > r.chars { r.chars } else { c }
+    }
+    (r.line, r.start_col + local)
+}
 
 pub fn split_editor_width(ratio: f32, row_w: f32) -> f32 {
     let usable: f32 = if row_w > DIVIDER_W { row_w - DIVIDER_W } else { 0.0 }
@@ -55,6 +214,54 @@ pub fn sync_cursor(mut s: algo_viz.State) needs { ui.WindowHost } {
             let _ = ui.WindowHost.set_cursor(s.host, want)
         }
     }
+}
+
+test "output selection helpers" {
+    let s = algo_viz.State {}
+    s.page = .Challenge(0u64)
+    s.output = "ok 1\nFAIL 2: bad"
+    assert algo_viz.shell.output_selection_range(9u64, 2u64) == (2u64, 9u64)
+    algo_viz.shell.output_input(mut s, .Down { line: 0u64, col: 0u64, shift: false })
+    assert s.output_dragging
+    algo_viz.shell.output_input(mut s, .Drag { line: 1u64, col: 4u64 })
+    assert algo_viz.shell.selected_output_text(s) == "ok 1\nFAIL"
+    algo_viz.shell.output_input(mut s, .Up)
+    assert !s.output_dragging
+    algo_viz.shell.output_input(mut s, .Drag { line: 0u64, col: 0u64 })
+    assert algo_viz.shell.selected_output_text(s) == "ok 1\nFAIL"
+    algo_viz.shell.output_input(mut s, .Down { line: 0u64, col: 2u64, shift: true })
+    assert algo_viz.shell.selected_output_text(s) == "ok"
+    algo_viz.shell.output_input(mut s, .Up)
+    algo_viz.shell.output_select_all(mut s)
+    assert algo_viz.shell.selected_output_text(s) == "ok 1\nFAIL 2: bad"
+    algo_viz.shell.clear_output_selection(mut s)
+    assert algo_viz.shell.selected_output_text(s) == ""
+    assert !s.output_dragging && s.output_sel_anchor == 0u64 && s.output_sel_caret == 0u64
+    algo_viz.shell.output_select_all(mut s)
+    provide { ui.WindowHost } {
+        algo_viz.shell.copy_output(s)
+    }
+}
+
+test "output wrapping rows map pointer positions" {
+    let rows = algo_viz.shell.build_output_rows("abcdef\n\nxy", 3u64)
+    assert rows.len() == 4u64
+    assert rows[0].line == 0u64 && rows[0].start_col == 0u64 && rows[0].chars == 3u64 && !rows[0].last_of_line
+    assert rows[1].line == 0u64 && rows[1].start_col == 3u64 && rows[1].chars == 3u64 && rows[1].last_of_line
+    assert rows[2].line == 1u64 && rows[2].chars == 0u64 && rows[2].last_of_line
+    assert rows[3].line == 2u64 && rows[3].chars == 2u64
+    let p0 = algo_viz.shell.output_pos(rows, 0.0, 0.0, 10.0)
+    assert p0 == (0u64, 0u64)
+    let p1 = algo_viz.shell.output_pos(rows, 25.0, 0.0, 10.0)
+    assert p1 == (0u64, 3u64)
+    let p2 = algo_viz.shell.output_pos(rows, 0.0, 21.0, 10.0)
+    assert p2 == (0u64, 3u64)
+    let p3 = algo_viz.shell.output_pos(rows, 999.0, 999.0, 10.0)
+    assert p3 == (2u64, 2u64)
+    let p4 = algo_viz.shell.output_pos(rows, -5.0, -5.0, 10.0)
+    assert p4 == (0u64, 0u64)
+    let p5 = algo_viz.shell.output_pos(rows, 50.0, 10.0, 0.0)
+    assert p5 == (0u64, 0u64)
 }
 
 test "split pane width and drag math" {
@@ -252,24 +459,139 @@ pub fn challenge_page(s: algo_viz.State, mut v: ui.View<algo_viz.Msg>) {
                 v.text("status", status_text, status_st)
                 if !(s.outcome is .NotRun) {
                     let hint_st = v.style(ui.Style { color: .Some(p.muted), font: ui.Font.sized(11.0, ui.FACE_REGULAR) })
-                    v.text("run-hint", "⌘↵ to run again", hint_st)
+                    v.text("run-hint", "⌘↵ to run again · select text · ⌘C to copy", hint_st)
                 }
                 let mono = ui.Font.sized(12.0, ui.FACE_MONO)
+                let char_w = v.measure_text("M", mono)
+                let space_w = v.measure_text(" ", mono)
                 v.scroll("result-scroll", ui.Box { w: .Fill, h: .Fill }) { mut v =>
                     if s.outcome is .NotRun || s.output.len() == 0u64 {
                         let ph_st = v.style(ui.Style { color: .Some(p.muted), font: mono })
                         v.text("placeholder", "Output will appear here.", ph_st)
                     } else {
-                        let out_st = v.style(ui.Style { color: .Some(p.ink), font: mono })
+                        let out_st = v.style(ui.Style { color: .Some(p.ink), font: mono, text_trim: .Cap })
+                        let out_avail = row_w - ed_w - DIVIDER_W - 36.0
+                        let wrap_w = if out_avail > 12.0 { out_avail - 12.0 } else { out_avail }
+                        let max_cols: u64 = if char_w <= 0.0 || wrap_w <= 0.0 {
+                            1u64
+                        } else {
+                            let c = (wrap_w / char_w).to_i64()
+                            if c < 1 { 1u64 } else { c.to_u64() }
+                        }
                         let lines = std.text.lines(s.output)
-                        v.col("result-lines", ui.Box { w: .Fill, h: .Hug, gap: 3.0 }) { mut v =>
-                            for i in 0..lines.len() {
-                                let raw = lines[i]
-                                if raw.len() == 0u64 {
-                                    v.text("ln-${i}", " ", out_st)
-                                } else {
-                                    v.text("ln-${i}", raw, out_st)
+                        let rows = build_output_rows(s.output, max_cols)
+                        let sel_a0 = s.output_sel_anchor
+                        let sel_b0 = s.output_sel_caret
+                        let (sel_a, sel_b) = output_selection_range(sel_a0, sel_b0)
+                        let dragging = s.output_dragging
+                        v.col("result-lines", ui.Box { w: .Fill, h: .Hug, gap: OUTPUT_ROW_GAP }) { mut v =>
+                            for vi in 0..rows.len() {
+                                let r = rows[vi]
+                                let raw = lines[r.line]
+                                let piece = raw[r.a..r.b]
+                                let n = piece.len()
+                                let g0 = r.line_start_off + r.a
+                                let g1 = r.line_start_off + r.b
+                                let line_end = r.line_start_off + raw.len()
+                                let has_sel = g1 > g0 && sel_a < g1 && sel_b > g0
+                                let end_selected = r.last_of_line && sel_a < sel_b && sel_a <= line_end && line_end < sel_b
+                                v.stack("ln-${vi}", ui.Box { w: .Fill, h: .Fixed { pt: OUTPUT_ROW_H } }) { mut v =>
+                                    if has_sel || end_selected {
+                                        let rel0: u64 = if sel_a > g0 { sel_a - g0 } else { 0u64 }
+                                        let rel1: u64 = if sel_b > g0 { sel_b - g0 } else { 0u64 }
+                                        let cap0: u64 = if rel0 > n { n } else { rel0 }
+                                        let cap1: u64 = if rel1 > n { n } else { rel1 }
+                                        let sel_x: f32 = if has_sel {
+                                            v.measure_text(piece[0..cap0], mono)
+                                        } else if n == 0u64 {
+                                            0.0
+                                        } else {
+                                            v.measure_text(piece, mono)
+                                        }
+                                        let sel_w: f32 = if has_sel {
+                                            v.measure_text(piece[cap0..cap1], mono)
+                                        } else {
+                                            space_w
+                                        }
+                                        if sel_w > 0.0 {
+                                            let sel_st = v.style(ui.Style { bg: .Some(p.brick_soft) })
+                                            v.row("sel", ui.Box { w: .Fill, h: .Fill, gap: 0.0, align: .Center }) { mut v =>
+                                                v.spacer("pad", .Fixed { pt: sel_x }, .Fixed { pt: 0.0 })
+                                                v.rect("bg", ui.Box { w: .Fixed { pt: sel_w }, h: .Fixed { pt: OUTPUT_SEL_H }, style: sel_st })
+                                            }
+                                        }
+                                    }
+                                    v.row("text", ui.Box { w: .Fill, h: .Fill, gap: 0.0, align: .Center }) { mut v =>
+                                        if n == 0u64 {
+                                            v.text_box("blank", " ", .Fixed { pt: space_w }, .Hug, out_st)
+                                        } else {
+                                            let pw = v.measure_text(piece, mono)
+                                            v.text_box("txt", piece, .Fixed { pt: pw }, .Hug, out_st)
+                                        }
+                                    }
                                 }
+                            }
+                        }
+                        v.on_input { move e =>
+                            let mods = e.mods
+                            let ex = e.x
+                            let ey = e.y
+                            match move e.kind {
+                                .Key { key, .. } => match key {
+                                    ui.KeyIn.Char { ch } => {
+                                        if mods.cmd || mods.ctrl {
+                                            if ch == 97u32 {
+                                                .Send(algo_viz.Msg.OutputSelectAll)
+                                            } else if ch == 99u32 {
+                                                .Send(algo_viz.Msg.OutputCopy)
+                                            } else {
+                                                .Pass
+                                            }
+                                        } else {
+                                            .Pass
+                                        }
+                                    }
+                                    ui.KeyIn.Escape => .Send(algo_viz.Msg.OutputInput(.Up)),
+                                    _ => .Pass,
+                                }
+                                .Down { button, .. } => {
+                                    if button is .Left {
+                                        let (line, col) = output_pos(rows, ex, ey, char_w)
+                                        .Send(algo_viz.Msg.OutputInput(.Down { line: line, col: col, shift: mods.shift }))
+                                    } else {
+                                        .Pass
+                                    }
+                                }
+                                .Move => {
+                                    if dragging {
+                                        let (line, col) = output_pos(rows, ex, ey, char_w)
+                                        .Send(algo_viz.Msg.OutputInput(.Drag { line: line, col: col }))
+                                    } else {
+                                        .Pass
+                                    }
+                                }
+                                .Up { button, .. } => {
+                                    if button is .Left && dragging {
+                                        .Send(algo_viz.Msg.OutputInput(.Up))
+                                    } else {
+                                        .Pass
+                                    }
+                                }
+                                .Cancel => {
+                                    if dragging {
+                                        .Send(algo_viz.Msg.OutputInput(.Up))
+                                    } else {
+                                        .Pass
+                                    }
+                                }
+                                .Blur => {
+                                    if dragging {
+                                        .Send(algo_viz.Msg.OutputInput(.Up))
+                                    } else {
+                                        .Pass
+                                    }
+                                }
+                                _ => .Pass,
                             }
                         }
                     }

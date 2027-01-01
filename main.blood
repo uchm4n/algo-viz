@@ -21,7 +21,11 @@ pub enum Msg {
     DividerUp(bool)
     SetSplit(f32)
     Tick
+    Blink
     Run
+    OutputInput(algo_viz.shell.OutputInput)
+    OutputSelectAll
+    OutputCopy
     EditorInput(algo_viz.shell.EditorInput)
 }
 
@@ -46,6 +50,10 @@ pub struct State {
     divider_hover: bool = false
     divider_dragging: bool = false
     cursor_kind: u32 = 0u32
+    caret_on: bool = true
+    output_sel_anchor: u64 = 0
+    output_sel_caret: u64 = 0
+    output_dragging: bool = false
 }
 
 pub fn tick_ms(speed: f32) -> i64 {
@@ -59,11 +67,13 @@ pub fn apply(mut s: State, move msg: Msg) {
             s.open = true
             s.divider_hover = false
             s.divider_dragging = false
+            s.output_dragging = false
         }
         Msg.Close => {
             s.open = false
             s.divider_hover = false
             s.divider_dragging = false
+            s.output_dragging = false
         }
         Msg.Select(i) => {
             let specs = algo_viz.algos.all()
@@ -74,6 +84,8 @@ pub fn apply(mut s: State, move msg: Msg) {
                 s.playing = true
                 s.divider_hover = false
                 s.divider_dragging = false
+                s.caret_on = true
+                algo_viz.shell.clear_output_selection(mut s)
             }
         }
         Msg.Challenge(i) => {
@@ -86,6 +98,8 @@ pub fn apply(mut s: State, move msg: Msg) {
                 s.dragging = false
                 s.divider_hover = false
                 s.divider_dragging = false
+                s.caret_on = true
+                algo_viz.shell.clear_output_selection(mut s)
             }
         }
         Msg.Settings => {
@@ -93,6 +107,8 @@ pub fn apply(mut s: State, move msg: Msg) {
             s.dragging = false
             s.divider_hover = false
             s.divider_dragging = false
+            s.caret_on = true
+            algo_viz.shell.clear_output_selection(mut s)
         }
         Msg.SetTheme(t) => s.theme = t
         Msg.SetLang(l) => {
@@ -101,6 +117,8 @@ pub fn apply(mut s: State, move msg: Msg) {
                 s.outcome = .NotRun
                 s.output = ""
                 s.dragging = false
+                s.caret_on = true
+                algo_viz.shell.clear_output_selection(mut s)
                 algo_viz.shell.ensure_challenge(mut s, i)
             }
         }
@@ -150,7 +168,15 @@ pub fn apply(mut s: State, move msg: Msg) {
                 }
             }
         }
+        Msg.Blink => {
+            if s.page is .Challenge(_) {
+                s.caret_on = !s.caret_on
+            }
+        }
         Msg.Run => ()
+        Msg.OutputInput(input) => algo_viz.shell.output_input(mut s, move input)
+        Msg.OutputSelectAll => algo_viz.shell.output_select_all(mut s)
+        Msg.OutputCopy => ()
         Msg.EditorInput(input) => algo_viz.shell.editor_input(mut s, move input)
     }
 }
@@ -167,6 +193,7 @@ fn shell(s: State, mut sh: ui.app.Shell<Win, Msg>) {
         theme: s.theme
     })
     sh.every("anim", std.time.millis(tick_ms(s.speed)), Msg.Tick)
+    sh.every("blink", std.time.millis(530), Msg.Blink)
 }
 
 fn draw(_w: Win, s: State, mut v: ui.View<Msg>) {
@@ -208,6 +235,7 @@ pub fn main() -> u8 {
             match move msg {
                 Msg.Run => algo_viz.shell.run_current(mut s),
                 Msg.EditorInput(input) => algo_viz.shell.editor_input_host(mut s, move input),
+                Msg.OutputCopy => algo_viz.shell.copy_output(s),
                 other => algo_viz.apply(mut s, move other),
             }
             algo_viz.shell.sync_cursor(mut s)
@@ -219,6 +247,7 @@ pub fn main() -> u8 {
                 match move msg {
                     Msg.Run => algo_viz.shell.run_current(mut s),
                     Msg.EditorInput(input) => algo_viz.shell.editor_input_host(mut s, move input),
+                    Msg.OutputCopy => algo_viz.shell.copy_output(s),
                     other => algo_viz.apply(mut s, move other),
                 }
                 algo_viz.shell.sync_cursor(mut s)
@@ -413,6 +442,40 @@ test "foldable sections and divider state" {
     apply(mut s, Msg.DividerDown)
     apply(mut s, Msg.Close)
     assert !s.divider_hover && !s.divider_dragging
+}
+
+test "blink toggles only on challenge and input resets caret" {
+    let s = State {}
+    assert s.caret_on
+    assert s.output_sel_anchor == 0u64 && s.output_sel_caret == 0u64 && !s.output_dragging
+    apply(mut s, Msg.Blink)
+    assert s.caret_on
+    apply(mut s, Msg.Challenge(0u64))
+    apply(mut s, Msg.Blink)
+    assert !s.caret_on
+    apply(mut s, Msg.EditorInput(.Text("x")))
+    assert s.caret_on
+    apply(mut s, Msg.Blink)
+    assert !s.caret_on
+    apply(mut s, Msg.SetLang(.Blood))
+    assert s.caret_on
+    s.output = "abc"
+    apply(mut s, Msg.OutputSelectAll)
+    assert s.output_sel_anchor == 0u64 && s.output_sel_caret == 3u64
+    apply(mut s, Msg.OutputInput(.Down { line: 0u64, col: 1u64, shift: false }))
+    assert s.output_sel_anchor == 1u64 && s.output_sel_caret == 1u64 && s.output_dragging
+    apply(mut s, Msg.OutputInput(.Up))
+    assert !s.output_dragging
+    apply(mut s, Msg.Blink)
+    assert !s.caret_on
+    apply(mut s, Msg.SetLang(.Python))
+    assert s.caret_on && s.output_sel_anchor == 0u64 && s.output_sel_caret == 0u64
+    apply(mut s, Msg.OutputSelectAll)
+    apply(mut s, Msg.Blink)
+    assert !s.caret_on
+    apply(mut s, Msg.Select(0u64))
+    assert s.caret_on && s.output_sel_anchor == 0u64 && s.output_sel_caret == 0u64
+    apply(mut s, Msg.OutputCopy)
 }
 
 test "speed maps to tick interval" {
