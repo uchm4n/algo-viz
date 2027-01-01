@@ -29,7 +29,7 @@ pub struct State {
     open: bool = true
     page: Page = .Learn
     algo: u64 = 0
-    lang: algo_viz.algos.Lang = .Blood
+    lang: algo_viz.algos.Lang = .Python
     theme: ui.tokens.Theme = .Light
     speed: f32 = 1.0
     step: u64 = 0
@@ -231,7 +231,7 @@ pub fn main() -> u8 {
 test "state defaults and transitions" {
     let s = State {}
     assert s.theme is .Light
-    assert s.lang is .Blood
+    assert s.lang is .Python
     assert s.algo == 0u64
     assert s.speed == 1.0
     assert s.open && s.page is .Learn
@@ -261,8 +261,8 @@ test "state defaults and transitions" {
     assert s.algo == 0u64 && !s.playing
     apply(mut s, Msg.SetTheme(.Dark))
     assert s.theme is .Dark
-    apply(mut s, Msg.SetLang(.Python))
-    assert s.lang is .Python
+    apply(mut s, Msg.SetLang(.Blood))
+    assert s.lang is .Blood
     apply(mut s, Msg.SetSpeed(2.0))
     assert s.speed == 2.0
 }
@@ -327,8 +327,8 @@ test "challenge page transitions and drawer stays open" {
     assert s.step == 0u64
     s.outcome = .Passed
     s.output = "ok 1"
-    algo_viz.apply(mut s, algo_viz.Msg.SetLang(.Python))
-    assert s.lang is .Python && s.page is .Challenge(0u64)
+    algo_viz.apply(mut s, algo_viz.Msg.SetLang(.Blood))
+    assert s.lang is .Blood && s.page is .Challenge(0u64)
     assert s.outcome is .NotRun && s.output == ""
     algo_viz.apply(mut s, algo_viz.Msg.Select(2u64))
     assert s.page is .Learn && s.algo == 2u64 && s.open
@@ -345,28 +345,29 @@ test "challenge page transitions and drawer stays open" {
 test "editor input routes to the current challenge and language slot" {
     let s = algo_viz.State {}
     let specs = algo_viz.challenges.all()
+    assert s.lang is .Python
     algo_viz.apply(mut s, algo_viz.Msg.Challenge(0u64))
-    algo_viz.apply(mut s, algo_viz.Msg.EditorInput(.Key(.Char { ch: 'a' }, ui.Mods { cmd: true })))
-    algo_viz.apply(mut s, algo_viz.Msg.EditorInput(.Text("zero blood")))
-    assert algo_viz.shell.current_editor_text(s) == "zero blood"
-    algo_viz.apply(mut s, algo_viz.Msg.SetLang(.Python))
     assert algo_viz.shell.current_editor_text(s) == (specs[0u64].starter)(.Python)
     algo_viz.apply(mut s, algo_viz.Msg.EditorInput(.Key(.Char { ch: 'a' }, ui.Mods { cmd: true })))
     algo_viz.apply(mut s, algo_viz.Msg.EditorInput(.Text("zero python")))
     assert algo_viz.shell.current_editor_text(s) == "zero python"
-    algo_viz.apply(mut s, algo_viz.Msg.Challenge(1u64))
-    assert algo_viz.shell.current_editor_text(s) == (specs[1u64].starter)(.Python)
     algo_viz.apply(mut s, algo_viz.Msg.SetLang(.Blood))
-    assert algo_viz.shell.current_editor_text(s) == (specs[1u64].starter)(.Blood)
+    assert algo_viz.shell.current_editor_text(s) == (specs[0u64].starter)(.Blood)
     algo_viz.apply(mut s, algo_viz.Msg.EditorInput(.Key(.Char { ch: 'a' }, ui.Mods { cmd: true })))
-    algo_viz.apply(mut s, algo_viz.Msg.EditorInput(.Text("one blood")))
-    assert algo_viz.shell.current_editor_text(s) == "one blood"
-    algo_viz.apply(mut s, algo_viz.Msg.Challenge(0u64))
+    algo_viz.apply(mut s, algo_viz.Msg.EditorInput(.Text("zero blood")))
     assert algo_viz.shell.current_editor_text(s) == "zero blood"
+    algo_viz.apply(mut s, algo_viz.Msg.Challenge(1u64))
+    assert algo_viz.shell.current_editor_text(s) == (specs[1u64].starter)(.Blood)
+    algo_viz.apply(mut s, algo_viz.Msg.SetLang(.JavaScript))
+    assert algo_viz.shell.current_editor_text(s) == (specs[1u64].starter)(.JavaScript)
+    algo_viz.apply(mut s, algo_viz.Msg.Challenge(0u64))
+    assert algo_viz.shell.current_editor_text(s) == (specs[0u64].starter)(.JavaScript)
     algo_viz.apply(mut s, algo_viz.Msg.SetLang(.Python))
     assert algo_viz.shell.current_editor_text(s) == "zero python"
+    algo_viz.apply(mut s, algo_viz.Msg.SetLang(.Blood))
+    assert algo_viz.shell.current_editor_text(s) == "zero blood"
     algo_viz.apply(mut s, algo_viz.Msg.Challenge(1u64))
-    assert algo_viz.shell.current_editor_text(s) == (specs[1u64].starter)(.Python)
+    assert algo_viz.shell.current_editor_text(s) == (specs[1u64].starter)(.Blood)
 }
 
 test "select restarts a paused run" {

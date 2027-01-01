@@ -5,16 +5,12 @@ pub fn code_panel(s: algo_viz.State, mut v: ui.View<algo_viz.Msg>) {
     let specs = algo_viz.algos.all()
     let spec = specs[s.algo]
     let code = (spec.code)(s.lang)
-    let active: u64 = match s.lang {
-        algo_viz.algos.Lang.Blood => 0u64
-        algo_viz.algos.Lang.Python => 1u64
-        algo_viz.algos.Lang.JavaScript => 2u64
-    }
+    let active = algo_viz.algos.lang_tab_index(s.lang)
     v.col("code-panel", ui.Box { w: .Fill, h: .Fill, gap: 10.0 }) { mut v =>
         let labels: [str; 3] = [
-            algo_viz.algos.lang_label(.Blood),
             algo_viz.algos.lang_label(.Python),
             algo_viz.algos.lang_label(.JavaScript),
+            algo_viz.algos.lang_label(.Blood),
         ]
         ui.kit.tabs(mut v, "lang", labels, active, .Pill, s.theme, { i => algo_viz.Msg.SetLang(algo_viz.algos.lang_at(i)) })
         let panel_st = v.style(ui.Style { bg: .Some(p.surface), border_w: 1.0, border: .Some(p.line), radius: 8.0 })

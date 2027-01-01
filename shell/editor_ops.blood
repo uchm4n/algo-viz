@@ -303,19 +303,19 @@ test "challenge editors initialize from starters and preserve edits" {
     algo_viz.apply(mut s, algo_viz.Msg.Challenge(0u64))
     assert s.page is .Challenge(0u64)
     assert s.editors.len() >= 3u64
-    assert current_editor_text(s) == (algo_viz.challenges.all()[0u64].starter)(.Blood)
+    assert current_editor_text(s) == (algo_viz.challenges.all()[0u64].starter)(.Python)
     editor_input(mut s, .Text("x"))
     assert current_editor_text(s).starts_with("x")
-    algo_viz.apply(mut s, algo_viz.Msg.SetLang(.Python))
-    assert current_editor_text(s) == (algo_viz.challenges.all()[0u64].starter)(.Python)
     algo_viz.apply(mut s, algo_viz.Msg.SetLang(.Blood))
+    assert current_editor_text(s) == (algo_viz.challenges.all()[0u64].starter)(.Blood)
+    algo_viz.apply(mut s, algo_viz.Msg.SetLang(.Python))
     assert current_editor_text(s).starts_with("x")
     algo_viz.apply(mut s, algo_viz.Msg.Challenge(99u64))
     assert s.page is .Challenge(0u64)
     algo_viz.apply(mut s, algo_viz.Msg.Challenge(1u64))
     assert s.page is .Challenge(1u64)
     assert s.editors.len() >= 6u64
-    assert current_editor_text(s) == (algo_viz.challenges.all()[1u64].starter)(.Blood)
+    assert current_editor_text(s) == (algo_viz.challenges.all()[1u64].starter)(.Python)
 }
 
 test "editor input types, deletes, selects and undoes" {
@@ -324,7 +324,7 @@ test "editor input types, deletes, selects and undoes" {
     assert current_editor_text(s) == "" && s.editors.len() == 0u64
     algo_viz.apply(mut s, algo_viz.Msg.Challenge(0u64))
     editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
-    assert selected_text(s) == (algo_viz.challenges.all()[0u64].starter)(.Blood)
+    assert selected_text(s) == (algo_viz.challenges.all()[0u64].starter)(.Python)
     editor_input(mut s, .Text("abc"))
     assert current_editor_text(s) == "abc"
     editor_input(mut s, .Key(.Backspace, ui.Mods {}))
@@ -362,6 +362,7 @@ test "empty text and multiline insertion stay safe" {
 test "editor keys do blocks, comments, indent and selection" {
     let s = algo_viz.State {}
     algo_viz.apply(mut s, algo_viz.Msg.Challenge(0u64))
+    algo_viz.apply(mut s, algo_viz.Msg.SetLang(.Blood))
     editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
     editor_input(mut s, .Text("x\ny"))
     editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))

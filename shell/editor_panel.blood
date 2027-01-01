@@ -63,11 +63,11 @@ priv fn split_span(a: u64, b: u64, s0: u64, s1: u64) -> [(u64, u64, bool); 3] {
 pub fn editor_panel(s: algo_viz.State, mut v: ui.View<algo_viz.Msg>) {
     let p = algo_viz.shell.palette(s.theme)
     let labels: [str; 3] = [
-        algo_viz.algos.lang_label(.Blood),
         algo_viz.algos.lang_label(.Python),
         algo_viz.algos.lang_label(.JavaScript),
+        algo_viz.algos.lang_label(.Blood),
     ]
-    let active = algo_viz.shell.lang_index(s.lang)
+    let active = algo_viz.algos.lang_tab_index(s.lang)
     v.col("editor-panel", ui.Box { w: .Fill, h: .Fill, gap: 10.0 }) { mut v =>
         ui.kit.tabs(mut v, "lang", labels, active, .Pill, s.theme, { i => algo_viz.Msg.SetLang(algo_viz.algos.lang_at(i)) })
         let panel_st = v.style(ui.Style { bg: .Some(p.surface), border_w: 1.0, border: .Some(p.line), radius: 8.0 })

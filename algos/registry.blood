@@ -14,9 +14,17 @@ pub struct AlgoSpec {
 
 pub fn lang_at(i: u64) -> Lang {
     match i {
-        0u64 => .Blood
-        1u64 => .Python
-        _ => .JavaScript
+        0u64 => .Python
+        1u64 => .JavaScript
+        _ => .Blood
+    }
+}
+
+pub fn lang_tab_index(l: Lang) -> u64 {
+    match l {
+        Lang.Python => 0u64
+        Lang.JavaScript => 1u64
+        Lang.Blood => 2u64
     }
 }
 
@@ -102,6 +110,11 @@ test "registry exposes algorithm modules" {
             }
         }
     }
-    assert lang_at(2u64) == Lang.JavaScript
+    assert lang_at(0u64) == Lang.Python
+    assert lang_at(1u64) == Lang.JavaScript
+    assert lang_at(2u64) == Lang.Blood
+    assert lang_tab_index(.Python) == 0u64
+    assert lang_tab_index(.JavaScript) == 1u64
+    assert lang_tab_index(.Blood) == 2u64
     assert lang_label(.JavaScript) == "JavaScript"
 }

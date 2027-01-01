@@ -192,7 +192,7 @@ test "run current ignores states without a ready editor" {
         assert no_slots.outcome is .NotRun && no_slots.output == ""
         let none_slot = algo_viz.State {}
         algo_viz.apply(mut none_slot, algo_viz.Msg.Challenge(0u64))
-        none_slot.editors[0u64] = .None
+        none_slot.editors[algo_viz.shell.slot_index(0u64, .Python)] = .None
         run_current(mut none_slot)
         assert none_slot.outcome is .NotRun && none_slot.output == ""
     }
