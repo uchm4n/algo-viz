@@ -223,7 +223,8 @@ pub fn editor_panel(s: algo_viz.State, mut v: ui.View<algo_viz.Msg>) {
                             let count = comp.candidates.len()
                             if count > 0u64 {
                                 let sel_ix: u64 = if s.completion_index >= count { 0u64 } else { s.completion_index }
-                                let layer_st = v.style(ui.Style { overlay: true })
+                                // Non-modal: blocks_input defaults true on overlays and would blur the focused editor.
+                                let layer_st = v.style(ui.Style { overlay: true, blocks_input: false })
                                 let popup_st = v.style(ui.Style {
                                     bg: .Some(p.surface)
                                     border_w: 1.0
@@ -234,6 +235,7 @@ pub fn editor_panel(s: algo_viz.State, mut v: ui.View<algo_viz.Msg>) {
                                     shadow_dy: 4.0
                                     shadow_alpha: 0.22
                                     overlay: true
+                                    blocks_input: false
                                 })
                                 let popup_w: f32 = 170.0
                                 v.col("completion-layer", ui.Box {
