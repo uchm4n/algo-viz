@@ -18,6 +18,8 @@ The drawer menu opens on launch, pushes the page aside, switches algorithms, and
 
 Challenges live in the drawer beside the algorithm library; **Challenges** starts folded while **Learn** is expanded. Expand it to pick from ten LeetCode-style problems: Two Sum, Valid Parentheses, Best Time to Buy and Sell Stock, Valid Palindrome, Maximum Subarray, Contains Duplicate, Valid Anagram, Move Zeroes, Binary Search, and Longest Substring Without Repeating Characters. Each page shows its instructions, examples, and constraints in a scrollable Problem card above the editor. Edit the starter code in **Python** (default), JavaScript, or Blood (last tab), with a blinking caret, and press **Command+Enter (⌘↵)** to execute the tests and see the results in the output panel; drag the divider between editor and output to resize them. Select output with drag or Shift-click (or **Command+A**) and press **Command+C** to copy it. Code runs with the installed `blood`, `python3`, and `node` runtimes (they must be on `PATH`) with a 3-second timeout; there is no execution sandbox. Editors stay in memory per challenge and language while the app runs and reset on relaunch.
 
+Editor comforts: brackets and quotes auto-close, wrap selections, skip over existing closers, and Backspace removes an empty pair; matching brackets are highlighted. Word completion suggests identifiers from your code plus language keywords after two characters (`↑`/`↓` choose, `Tab`/`Enter` accept, `Esc` dismiss). Line shortcuts: `Option+↑/↓` move lines, `Shift+Option+↓` or `Command+Shift+D` duplicate, `Command+Shift+K` delete, `Command+/` toggles comments, and `Tab`/`Shift+Tab` indent or outdent.
+
 ## Demo
 
 https://github.com/user-attachments/assets/e3b8bed1-3aed-419f-99f3-65a084b7b371

@@ -71,7 +71,7 @@ pub fn editor_panel(s: algo_viz.State, mut v: ui.View<algo_viz.Msg>) {
     v.col("editor-panel", ui.Box { w: .Fill, h: .Fill, gap: 10.0 }) { mut v =>
         ui.kit.tabs(mut v, "lang", labels, active, .Pill, s.theme, { i => algo_viz.Msg.SetLang(algo_viz.algos.lang_at(i)) })
         let panel_st = v.style(ui.Style { bg: .Some(p.surface), border_w: 1.0, border: .Some(p.line), radius: 8.0 })
-        v.col("editor-box", ui.Box { w: .Fill, h: .Fill, style: panel_st }) { mut v =>
+        v.stack("editor-box", ui.Box { w: .Fill, h: .Fill, style: panel_st }) { mut v =>
             v.scroll("editor-scroll", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(16.0) }) { mut v =>
                 let mono = ui.Font.sized(12.0, ui.FACE_MONO)
                 let char_w = v.measure_text("M", mono)
@@ -84,8 +84,10 @@ pub fn editor_panel(s: algo_viz.State, mut v: ui.View<algo_viz.Msg>) {
                             let lines = algo_viz.shell.editor_lines(text)
                             let (sel_a, sel_b) = ed.selection()
                             let cursor = ed.cursor()
+                            let match_pair = ed.matching_bracket()
                             let dragging = s.dragging
                             let last_line = lines.len() - 1u64
+                            let match_st = v.style(ui.Style { bg: .Some(p.brick.with_alpha(0.22)) })
                             let lexer = syntax.start(algo_viz.shell.lang_hint(s.lang))
                             let spans: Vec<syntax.Span> = []
                             let line_start: u64 = 0
@@ -97,6 +99,27 @@ pub fn editor_panel(s: algo_viz.State, mut v: ui.View<algo_viz.Msg>) {
                                     let (s0, s1, end_selected) = algo_viz.shell.line_selection(n, line_start, sel_a, sel_b)
                                     let has_sel = s1 > s0
                                     v.stack("ln-${i}", ui.Box { w: .Fill, h: .Fixed { pt: EDITOR_ROW_H } }) { mut v =>
+                                        if match_pair is .Some(pair) {
+                                            let (ma, mb) = pair
+                                            if ma >= line_start && ma < line_start + n {
+                                                let off = ma - line_start
+                                                let bx = v.measure_text(raw[0..off], mono)
+                                                let bw = v.measure_text(raw[off..off + 1u64], mono)
+                                                v.row("match-a", ui.Box { w: .Fill, h: .Fill, gap: 0.0, align: .Center }) { mut v =>
+                                                    v.spacer("pad", .Fixed { pt: bx }, .Fixed { pt: 0.0 })
+                                                    v.rect("bg", ui.Box { w: .Fixed { pt: bw }, h: .Fixed { pt: EDITOR_SEL_H }, style: match_st })
+                                                }
+                                            }
+                                            if mb >= line_start && mb < line_start + n {
+                                                let off = mb - line_start
+                                                let bx = v.measure_text(raw[0..off], mono)
+                                                let bw = v.measure_text(raw[off..off + 1u64], mono)
+                                                v.row("match-b", ui.Box { w: .Fill, h: .Fill, gap: 0.0, align: .Center }) { mut v =>
+                                                    v.spacer("pad", .Fixed { pt: bx }, .Fixed { pt: 0.0 })
+                                                    v.rect("bg", ui.Box { w: .Fixed { pt: bw }, h: .Fixed { pt: EDITOR_SEL_H }, style: match_st })
+                                                }
+                                            }
+                                        }
                                         // Text nodes paint no Style.bg surface, so the selection highlight is a rect behind the text.
                                         if has_sel || end_selected {
                                             let sel_x: f32 = if has_sel {
@@ -185,6 +208,61 @@ pub fn editor_panel(s: algo_viz.State, mut v: ui.View<algo_viz.Msg>) {
                                     .Blur => .Send(algo_viz.Msg.EditorInput(.Blur)),
                                     .Cancel => .Send(algo_viz.Msg.EditorInput(.Up)),
                                     _ => .Pass,
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if s.page is .Challenge(ci) {
+                let slot = algo_viz.shell.slot_index(ci, s.lang)
+                if slot < s.editors.len() {
+                    if s.editors[slot] is .Some(ed) {
+                        if !s.completion_dismissed {
+                            let comp = algo_viz.shell.completion_at(ed.text(), ed.cursor(), s.lang)
+                            let count = comp.candidates.len()
+                            if count > 0u64 {
+                                let sel_ix: u64 = if s.completion_index >= count { 0u64 } else { s.completion_index }
+                                let layer_st = v.style(ui.Style { overlay: true })
+                                let popup_st = v.style(ui.Style {
+                                    bg: .Some(p.surface)
+                                    border_w: 1.0
+                                    border: .Some(p.line)
+                                    radius: 6.0
+                                    pad: ui.Insets.all(4.0)
+                                    shadow_blur: 12.0
+                                    shadow_dy: 4.0
+                                    shadow_alpha: 0.22
+                                    overlay: true
+                                })
+                                let popup_w: f32 = 170.0
+                                v.col("completion-layer", ui.Box {
+                                    w: .Fill
+                                    h: .Fill
+                                    justify: .End
+                                    align: .Start
+                                    pad: ui.Insets.all(8.0)
+                                    style: layer_st
+                                }) { mut v =>
+                                    v.col("completion-popup", ui.Box { w: .Fixed { pt: popup_w }, h: .Hug, gap: 1.0, style: popup_st }) { mut v =>
+                                        for i in 0..count {
+                                            let is_sel = i == sel_ix
+                                            let row_st = v.style(ui.Style {
+                                                bg: if is_sel { .Some(p.brick_soft) } else { .None }
+                                                radius: 4.0
+                                                pad: ui.Insets { left: 8.0, top: 3.0, right: 8.0, bottom: 3.0 }
+                                            })
+                                            let label_st = v.style(ui.Style {
+                                                color: .Some(p.ink)
+                                                font: ui.Font.sized(12.0, ui.FACE_MONO)
+                                            })
+                                            v.row("c-${i}", ui.Box { w: .Fill, h: .Hug, align: .Center, style: row_st }) { mut v =>
+                                                v.text_box("label", comp.candidates[i], .Fill, .Hug, label_st)
+                                            }
+                                        }
+                                        let hint_st = v.style(ui.Style { color: .Some(p.muted), font: ui.Font.sized(10.0, ui.FACE_REGULAR) })
+                                        v.text("hint", "↑↓  Tab / Enter  Esc", hint_st)
+                                    }
                                 }
                             }
                         }

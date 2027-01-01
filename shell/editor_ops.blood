@@ -67,6 +67,253 @@ pub fn line_col_to_offset(text: str, line: u64, col: u64) -> u64 {
     i
 }
 
+const MAX_COMPLETIONS: u64 = 8
+
+pub struct Completion {
+    pub start: u64
+    pub prefix: str
+    pub candidates: Vec<str>
+}
+
+priv const PY_KEYWORDS: [str; 40] = [
+    "def", "return", "if", "elif", "else", "for", "while", "in", "not", "and",
+    "or", "True", "False", "None", "class", "import", "from", "as", "with", "try",
+    "except", "finally", "raise", "pass", "break", "continue", "lambda", "range", "len", "enumerate",
+    "sorted", "set", "dict", "list", "str", "int", "max", "min", "sum", "zip",
+]
+
+priv const JS_KEYWORDS: [str; 40] = [
+    "function", "return", "if", "else", "for", "while", "const", "let", "var", "new",
+    "class", "true", "false", "null", "undefined", "typeof", "instanceof", "in", "of", "switch",
+    "case", "break", "continue", "try", "catch", "finally", "throw", "this", "Array", "Object",
+    "Math", "Map", "Set", "console", "length", "push", "includes", "indexOf", "sort", "slice",
+]
+
+priv const BLOOD_KEYWORDS: [str; 40] = [
+    "pub", "fn", "let", "mut", "return", "if", "else", "for", "while", "in",
+    "match", "true", "false", "struct", "enum", "namespace", "use", "test", "assert", "defer",
+    "try", "catch", "break", "continue", "and", "or", "not", "Vec", "Option", "Some",
+    "None", "str", "u64", "i64", "f32", "len", "push", "clone", "new", "copy",
+]
+
+priv fn is_ident_start(b: u8) -> bool {
+    (b >= 65u8 && b <= 90u8) || (b >= 97u8 && b <= 122u8) || b == 95u8
+}
+
+priv fn is_ident_continue(b: u8) -> bool {
+    is_ident_start(b) || (b >= 48u8 && b <= 57u8)
+}
+
+priv fn empty_completion(start: u64) -> Completion {
+    Completion { start, prefix: "", candidates: Vec.new<str>() }
+}
+
+priv fn add_candidate(mut out: Vec<str>, word: str, prefix: str) {
+    if out.len() >= MAX_COMPLETIONS { return }
+    if word.len() < prefix.len() || word == prefix || !word.starts_with(prefix) { return }
+    for i in 0..out.len() {
+        if out[i] == word { return }
+    }
+    out.push(word.clone())
+}
+
+priv fn collect_candidates(text: str, upto: u64, lang: algo_viz.algos.Lang, prefix: str, mut out: Vec<str>) {
+    let n: u64 = if upto > text.len() { text.len() } else { upto }
+    let i: u64 = 0
+    while i < n {
+        let b = text.byte(i)
+        if lang is .Python && b == '#' {
+            while i < n && text.byte(i) != '\n' { i = i + 1u64 }
+        } else if !(lang is .Python) && b == '/' && i + 1u64 < n && text.byte(i + 1u64) == '/' {
+            while i < n && text.byte(i) != '\n' { i = i + 1u64 }
+        } else if b == '"' || b == '\'' || (b == '`' && !(lang is .Python)) {
+            let q = b
+            i = i + 1u64
+            let closed = false
+            while i < n && !closed {
+                let c = text.byte(i)
+                if c == '\\' && q != '`' {
+                    i = i + 2u64
+                } else if c == q {
+                    i = i + 1u64
+                    closed = true
+                } else if c == '\n' && q != '`' {
+                    closed = true
+                } else {
+                    i = i + 1u64
+                }
+            }
+        } else if is_ident_start(b) {
+            let start = i
+            i = i + 1u64
+            while i < n && is_ident_continue(text.byte(i)) { i = i + 1u64 }
+            let word: str = text[start..i].clone()
+            add_candidate(mut out, word, prefix)
+        } else {
+            i = i + 1u64
+        }
+    }
+}
+
+pub fn completion_at(text: str, cursor: u64, lang: algo_viz.algos.Lang) -> Completion {
+    let n = text.len()
+    let cur: u64 = if cursor > n { n } else { cursor }
+    let start: u64 = cur
+    while start > 0u64 && is_ident_continue(text.byte(start - 1u64)) {
+        start = start - 1u64
+    }
+    let prefix = text[start..cur].clone()
+    let cands: Vec<str> = []
+    if prefix.len() >= 2u64 && start < cur && is_ident_start(text.byte(start)) {
+        collect_candidates(text, cur, lang, prefix, mut cands)
+        if lang is .Python {
+            for w in PY_KEYWORDS { add_candidate(mut cands, w, prefix) }
+        } else if lang is .JavaScript {
+            for w in JS_KEYWORDS { add_candidate(mut cands, w, prefix) }
+        } else {
+            for w in BLOOD_KEYWORDS { add_candidate(mut cands, w, prefix) }
+        }
+    }
+    Completion { start, prefix, candidates: cands }
+}
+
+priv fn accept_completion(mut ed: editor.Editor, start: u64, candidate: str) {
+    let end = ed.cursor()
+    ed.select(start, end)
+    ed.insert(candidate)
+}
+
+priv fn pair_close(open: u8) -> str {
+    if open == '(' { return ")" }
+    if open == '[' { return "]" }
+    if open == '{' { return "}" }
+    if open == 34u8 { return "\"" }
+    if open == 39u8 { return "'" }
+    if open == 96u8 { return "`" }
+    ""
+}
+
+priv fn is_quote_byte(b: u8) -> bool {
+    b == 34u8 || b == 39u8 || b == 96u8
+}
+
+priv fn in_string_or_comment(text: str, upto: u64, lang: algo_viz.algos.Lang) -> bool {
+    let n: u64 = if upto > text.len() { text.len() } else { upto }
+    let quote: u8 = 0u8
+    let block = false
+    let i: u64 = 0
+    let ended = false
+    while i < n && !ended {
+        let b = text.byte(i)
+        if block {
+            if b == '*' && i + 1u64 < n && text.byte(i + 1u64) == '/' {
+                block = false
+                i = i + 2u64
+            } else {
+                i = i + 1u64
+            }
+        } else if quote != 0u8 {
+            if b == '\\' && quote != 96u8 {
+                i = i + 2u64
+            } else if b == quote {
+                quote = 0u8
+                i = i + 1u64
+            } else if b == '\n' && quote != 96u8 {
+                quote = 0u8
+                i = i + 1u64
+            } else {
+                i = i + 1u64
+            }
+        } else if lang is .Python && b == '#' {
+            while i < n && text.byte(i) != '\n' { i = i + 1u64 }
+            if i >= n {
+                ended = true
+            } else {
+                i = i + 1u64
+            }
+        } else if !(lang is .Python) && b == '/' && i + 1u64 < n && text.byte(i + 1u64) == '/' {
+            while i < n && text.byte(i) != '\n' { i = i + 1u64 }
+            if i >= n {
+                ended = true
+            } else {
+                i = i + 1u64
+            }
+        } else if !(lang is .Python) && b == '/' && i + 1u64 < n && text.byte(i + 1u64) == '*' {
+            block = true
+            i = i + 2u64
+        } else if b == '"' || b == '\'' || (b == '`' && !(lang is .Python)) {
+            quote = b
+            i = i + 1u64
+        } else {
+            i = i + 1u64
+        }
+    }
+    ended || quote != 0u8 || block
+}
+
+priv fn delete_empty_pair(mut ed: editor.Editor) -> bool {
+    let (a, b) = ed.selection()
+    if a != b { return false }
+    let text = ed.text()
+    let at = ed.cursor()
+    if at == 0u64 || at >= text.len() { return false }
+    let left = text.byte(at - 1u64)
+    let right = text.byte(at)
+    let paired = (left == '(' && right == ')')
+        || (left == '[' && right == ']')
+        || (left == '{' && right == '}')
+        || (is_quote_byte(left) && left == right)
+    if !paired { return false }
+    ed.select(at - 1u64, at + 1u64)
+    let _ = ed.backspace()
+    true
+}
+
+priv fn apply_text(mut ed: editor.Editor, t: str, lang: algo_viz.algos.Lang) {
+    if t.len() != 1u64 {
+        ed.insert(t)
+        return
+    }
+    let ch = t.byte(0)
+    let (sel_a, sel_b) = ed.selection()
+    let close = pair_close(ch)
+    if sel_a < sel_b && close.len() > 0u64 {
+        let sel = ed.selected_text()
+        ed.insert("${t}${sel}${close}")
+        return
+    }
+    let text = ed.text()
+    let at = ed.cursor()
+    let n = text.len()
+    let next_b: u8 = if at < n { text.byte(at) } else { 0u8 }
+    let is_closer = ch == ')' || ch == ']' || ch == '}' || is_quote_byte(ch)
+    if sel_a == sel_b && is_closer && next_b == ch {
+        ed.move_right(false)
+        return
+    }
+    if close.len() > 0u64 {
+        let prev_b: u8 = if at > 0u64 { text.byte(at - 1u64) } else { 0u8 }
+        let after_word = ch == 39u8 && is_ident_continue(prev_b)
+        if !after_word && !in_string_or_comment(text, at, lang) {
+            ed.insert("${t}${close}")
+            ed.move_left(false)
+            return
+        }
+    }
+    ed.insert(t)
+}
+
+priv fn key_is_edit(k: ui.KeyIn) -> bool {
+    match k {
+        ui.KeyIn.Backspace => true
+        ui.KeyIn.Delete => true
+        ui.KeyIn.Enter => true
+        ui.KeyIn.Tab => true
+        ui.KeyIn.Space => true
+        _ => false
+    }
+}
+
 priv fn ensure_slot(
     mut s: algo_viz.State,
     challenge: u64,
@@ -140,10 +387,22 @@ priv fn editor_key(mut ed: editor.Editor, key: ui.KeyIn, mods: ui.Mods, lang: al
             }
         }
         ui.KeyIn.Up => {
-            if mod_key { ed.move_doc_start(mods.shift) } else { ed.move_up(mods.shift) }
+            if mod_key {
+                ed.move_doc_start(mods.shift)
+            } else if mods.opt {
+                if !mods.shift { let _ = ed.move_lines_up() }
+            } else {
+                ed.move_up(mods.shift)
+            }
         }
         ui.KeyIn.Down => {
-            if mod_key { ed.move_doc_end(mods.shift) } else { ed.move_down(mods.shift) }
+            if mod_key {
+                ed.move_doc_end(mods.shift)
+            } else if mods.opt {
+                if mods.shift { ed.duplicate_lines() } else { let _ = ed.move_lines_down() }
+            } else {
+                ed.move_down(mods.shift)
+            }
         }
         ui.KeyIn.Home => {
             if mod_key {
@@ -161,7 +420,11 @@ priv fn editor_key(mut ed: editor.Editor, key: ui.KeyIn, mods: ui.Mods, lang: al
         }
         ui.KeyIn.Backspace => {
             if !mod_key {
-                if mods.opt { let _ = ed.delete_word_left() } else { let _ = ed.backspace() }
+                if mods.opt {
+                    let _ = ed.delete_word_left()
+                } else if !delete_empty_pair(mut ed) {
+                    let _ = ed.backspace()
+                }
             }
         }
         ui.KeyIn.Delete => {
@@ -188,6 +451,12 @@ priv fn editor_key(mut ed: editor.Editor, key: ui.KeyIn, mods: ui.Mods, lang: al
                     if mods.shift { let _ = ed.redo() } else { let _ = ed.undo() }
                 } else if ch == 47u32 {
                     let _ = ed.toggle_comment(comment_prefix(lang))
+                } else if ch == 100u32 && mods.shift {
+                    ed.duplicate_lines()
+                } else if ch == 107u32 && mods.shift {
+                    let _ = ed.delete_lines()
+                } else if ch == 121u32 {
+                    let _ = ed.redo()
                 }
             }
         }
@@ -197,8 +466,71 @@ priv fn editor_key(mut ed: editor.Editor, key: ui.KeyIn, mods: ui.Mods, lang: al
 
 priv fn apply_input(mut s: algo_viz.State, mut ed: editor.Editor, move input: EditorInput) {
     match move input {
-        EditorInput.Text(t) => ed.insert(t)
-        EditorInput.Key(k, mods) => editor_key(mut ed, k, mods, s.lang)
+        EditorInput.Text(t) => {
+            apply_text(mut ed, t, s.lang)
+            s.completion_dismissed = false
+            s.completion_index = 0u64
+        }
+        EditorInput.Key(k, mods) => {
+            let comp: Completion = if s.completion_dismissed {
+                empty_completion(ed.cursor())
+            } else {
+                completion_at(ed.text(), ed.cursor(), s.lang)
+            }
+            let count = comp.candidates.len()
+            let handled = false
+            if count > 0u64 {
+                match k {
+                    ui.KeyIn.Escape => {
+                        s.completion_dismissed = true
+                        s.completion_index = 0u64
+                        handled = true
+                    }
+                    ui.KeyIn.Enter => {
+                        if !(mods.cmd || mods.ctrl || mods.opt || mods.shift) {
+                            let ix: u64 = if s.completion_index >= count { 0u64 } else { s.completion_index }
+                            accept_completion(mut ed, comp.start, comp.candidates[ix])
+                            s.completion_dismissed = true
+                            s.completion_index = 0u64
+                            handled = true
+                        }
+                    }
+                    ui.KeyIn.Tab => {
+                        if !(mods.cmd || mods.ctrl || mods.opt || mods.shift) {
+                            let ix: u64 = if s.completion_index >= count { 0u64 } else { s.completion_index }
+                            accept_completion(mut ed, comp.start, comp.candidates[ix])
+                            s.completion_dismissed = true
+                            s.completion_index = 0u64
+                            handled = true
+                        }
+                    }
+                    ui.KeyIn.Down => {
+                        if !(mods.cmd || mods.ctrl || mods.opt || mods.shift) {
+                            let cur: u64 = if s.completion_index >= count { 0u64 } else { s.completion_index }
+                            s.completion_index = if cur + 1u64 >= count { 0u64 } else { cur + 1u64 }
+                            handled = true
+                        }
+                    }
+                    ui.KeyIn.Up => {
+                        if !(mods.cmd || mods.ctrl || mods.opt || mods.shift) {
+                            let cur: u64 = if s.completion_index >= count { 0u64 } else { s.completion_index }
+                            s.completion_index = if cur == 0u64 { count - 1u64 } else { cur - 1u64 }
+                            handled = true
+                        }
+                    }
+                    _ => ()
+                }
+            }
+            if !handled {
+                if k is ui.KeyIn.Escape {
+                    s.completion_dismissed = true
+                } else {
+                    editor_key(mut ed, k, mods, s.lang)
+                    s.completion_dismissed = !key_is_edit(k)
+                }
+                s.completion_index = 0u64
+            }
+        }
         EditorInput.Down { line, col, shift } => {
             let text = ed.text()
             let off = line_col_to_offset(text, line, col)
@@ -209,6 +541,8 @@ priv fn apply_input(mut s: algo_viz.State, mut ed: editor.Editor, move input: Ed
                 ed.set_cursor(off)
             }
             s.dragging = true
+            s.completion_dismissed = true
+            s.completion_index = 0u64
         }
         EditorInput.Drag { line, col } => {
             if s.dragging {
@@ -219,10 +553,16 @@ priv fn apply_input(mut s: algo_viz.State, mut ed: editor.Editor, move input: Ed
             }
         }
         EditorInput.Up => s.dragging = false
-        EditorInput.Blur => s.dragging = false
+        EditorInput.Blur => {
+            s.dragging = false
+            s.completion_dismissed = true
+            s.completion_index = 0u64
+        }
         EditorInput.DeleteSelection => {
             let (a, b) = ed.selection()
             if a != b { let _ = ed.backspace() }
+            s.completion_dismissed = false
+            s.completion_index = 0u64
         }
     }
 }
@@ -595,4 +935,143 @@ test "editor option word movement and deletion" {
     assert current_editor_text(s) == " two"
     editor_input(mut s, .Key(.Delete, ui.Mods { opt: true }))
     assert current_editor_text(s) == ""
+}
+
+test "editor auto-pairs brackets quotes and backspace" {
+    let s = algo_viz.State {}
+    algo_viz.apply(mut s, algo_viz.Msg.Challenge(0u64))
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .DeleteSelection)
+    editor_input(mut s, .Text("("))
+    assert current_editor_text(s) == "()"
+    let slot = algo_viz.shell.slot_index(0u64, .Python)
+    let c1: u64 = if s.editors[slot] is .Some(ed) { ed.cursor() } else { 0u64 }
+    assert c1 == 1u64
+    editor_input(mut s, .Text(")"))
+    assert current_editor_text(s) == "()"
+    let c2: u64 = if s.editors[slot] is .Some(ed) { ed.cursor() } else { 0u64 }
+    assert c2 == 2u64
+    editor_input(mut s, .Text("\""))
+    assert current_editor_text(s) == "()\"\""
+    editor_input(mut s, .Text("\""))
+    assert current_editor_text(s) == "()\"\""
+    let c3: u64 = if s.editors[slot] is .Some(ed) { ed.cursor() } else { 0u64 }
+    assert c3 == 4u64
+    // Selection wraps with the pair.
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("abc"))
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("["))
+    assert current_editor_text(s) == "[abc]"
+    // Backspace removes an empty pair in one go.
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .DeleteSelection)
+    editor_input(mut s, .Text("{"))
+    assert current_editor_text(s) == "{}"
+    editor_input(mut s, .Key(.Backspace, ui.Mods {}))
+    assert current_editor_text(s) == ""
+    editor_input(mut s, .Text("\""))
+    assert current_editor_text(s) == "\"\""
+    editor_input(mut s, .Key(.Backspace, ui.Mods {}))
+    assert current_editor_text(s) == ""
+    // Apostrophes in words and pairs inside strings/comments stay literal.
+    editor_input(mut s, .Text("don"))
+    editor_input(mut s, .Text("'"))
+    assert current_editor_text(s) == "don'"
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("x = \""))
+    editor_input(mut s, .Text("("))
+    assert current_editor_text(s) == "x = \"("
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("# note "))
+    editor_input(mut s, .Text("["))
+    assert current_editor_text(s) == "# note ["
+    // Multi-character input (paste) is not auto-paired.
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("()"))
+    assert current_editor_text(s) == "()"
+    let c4: u64 = if s.editors[slot] is .Some(ed) { ed.cursor() } else { 0u64 }
+    assert c4 == 2u64
+}
+
+test "editor completion filters document words and keywords" {
+    let code = "def f(nums, target):\n    total = 0\n    return tot"
+    let comp = algo_viz.shell.completion_at(code, code.len(), .Python)
+    assert comp.prefix == "tot"
+    assert comp.candidates.len() >= 1u64 && comp.candidates[0] == "total"
+    let exact = "total total"
+    assert algo_viz.shell.completion_at(exact, exact.len(), .Python).candidates.len() == 0u64
+    let short = "nums n"
+    assert algo_viz.shell.completion_at(short, short.len(), .Python).candidates.len() == 0u64
+    let kw = "ret"
+    let py_kw = algo_viz.shell.completion_at(kw, kw.len(), .Python)
+    assert py_kw.candidates.len() >= 1u64 && py_kw.candidates[0] == "return"
+    let jst = "const value = 1; ret"
+    let js_kw = algo_viz.shell.completion_at(jst, jst.len(), .JavaScript)
+    assert js_kw.candidates.len() >= 1u64 && js_kw.candidates[0] == "return"
+    let bt = "let value = 1; re"
+    let blood_kw = algo_viz.shell.completion_at(bt, bt.len(), .Blood)
+    assert blood_kw.candidates.len() >= 1u64 && blood_kw.candidates[0] == "return"
+    let comment = "# alpha"
+    assert algo_viz.shell.completion_at(comment, comment.len(), .Python).candidates.len() == 0u64
+    let in_string = "x = \"alpha\" + al"
+    assert algo_viz.shell.completion_at(in_string, in_string.len(), .Python).candidates.len() == 0u64
+}
+
+test "editor completion navigates accepts and dismisses" {
+    let s = algo_viz.State {}
+    algo_viz.apply(mut s, algo_viz.Msg.Challenge(0u64))
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("def f(alpha, also):\n    al"))
+    editor_input(mut s, .Text("p"))
+    // Prefix "alp" has no candidate, so restore the useful prefix.
+    editor_input(mut s, .Key(.Char { ch: 'z' }, ui.Mods { cmd: true }))
+    assert current_editor_text(s).ends_with("    al")
+    assert s.completion_dismissed
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("def f(alpha, also):\n    al"))
+    assert !s.completion_dismissed
+    editor_input(mut s, .Key(.Down, ui.Mods {}))
+    assert s.completion_index == 1u64
+    editor_input(mut s, .Key(.Tab, ui.Mods {}))
+    assert current_editor_text(s) == "def f(alpha, also):\n    also"
+    assert s.completion_dismissed
+    editor_input(mut s, .Key(.Char { ch: 'z' }, ui.Mods { cmd: true }))
+    assert current_editor_text(s) == "def f(alpha, also):\n    al"
+    // Up wraps to the last candidate and Enter accepts it.
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("def f(alpha, also):\n    al"))
+    assert !s.completion_dismissed
+    editor_input(mut s, .Key(.Down, ui.Mods {}))
+    editor_input(mut s, .Key(.Down, ui.Mods {}))
+    assert s.completion_index == 0u64
+    editor_input(mut s, .Key(.Up, ui.Mods {}))
+    assert s.completion_index == 1u64
+    editor_input(mut s, .Key(.Enter, ui.Mods {}))
+    assert current_editor_text(s) == "def f(alpha, also):\n    also"
+    // Esc dismisses without changing the text.
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("def f(alpha):\n    al"))
+    editor_input(mut s, .Key(.Escape, ui.Mods {}))
+    assert s.completion_dismissed && current_editor_text(s) == "def f(alpha):\n    al"
+}
+
+test "editor line shortcuts move duplicate and delete lines" {
+    let s = algo_viz.State {}
+    algo_viz.apply(mut s, algo_viz.Msg.Challenge(0u64))
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .DeleteSelection)
+    editor_input(mut s, .Text("a\nb\nc"))
+    editor_input(mut s, .Key(.Up, ui.Mods { opt: true }))
+    assert current_editor_text(s) == "a\nc\nb"
+    editor_input(mut s, .Key(.Down, ui.Mods { opt: true }))
+    assert current_editor_text(s) == "a\nb\nc"
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("a\nb"))
+    editor_input(mut s, .Key(.Down, ui.Mods { opt: true, shift: true }))
+    assert current_editor_text(s) == "a\nb\nb"
+    editor_input(mut s, .Key(.Char { ch: 'k' }, ui.Mods { cmd: true, shift: true }))
+    assert current_editor_text(s) == "a\nb"
+    editor_input(mut s, .Key(.Char { ch: 'd' }, ui.Mods { cmd: true, shift: true }))
+    assert current_editor_text(s) == "a\nb\nb"
 }

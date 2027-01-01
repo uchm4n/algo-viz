@@ -104,6 +104,8 @@ pub fn run_current(mut s: algo_viz.State) needs { std.sys.Process, std.sys.Fs } 
                 let r = algo_viz.shell.run_code(s.lang, code, harness)
                 s.outcome = r.outcome
                 s.output = r.output
+                s.completion_index = 0u64
+                s.completion_dismissed = true
                 algo_viz.shell.clear_output_selection(mut s)
             }
         }

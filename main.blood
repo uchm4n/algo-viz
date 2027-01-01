@@ -41,6 +41,8 @@ pub struct State {
     looping: bool = false
     editors: Vec<Option<editor.Editor>> = []
     dragging: bool = false
+    completion_index: u64 = 0
+    completion_dismissed: bool = false
     outcome: algo_viz.shell.Outcome = .NotRun
     output: str = ""
     host: u64 = 0
@@ -85,6 +87,8 @@ pub fn apply(mut s: State, move msg: Msg) {
                 s.divider_hover = false
                 s.divider_dragging = false
                 s.caret_on = true
+                s.completion_index = 0u64
+                s.completion_dismissed = false
                 algo_viz.shell.clear_output_selection(mut s)
             }
         }
@@ -99,6 +103,8 @@ pub fn apply(mut s: State, move msg: Msg) {
                 s.divider_hover = false
                 s.divider_dragging = false
                 s.caret_on = true
+                s.completion_index = 0u64
+                s.completion_dismissed = false
                 algo_viz.shell.clear_output_selection(mut s)
             }
         }
@@ -108,6 +114,8 @@ pub fn apply(mut s: State, move msg: Msg) {
             s.divider_hover = false
             s.divider_dragging = false
             s.caret_on = true
+            s.completion_index = 0u64
+            s.completion_dismissed = false
             algo_viz.shell.clear_output_selection(mut s)
         }
         Msg.SetTheme(t) => s.theme = t
@@ -118,6 +126,8 @@ pub fn apply(mut s: State, move msg: Msg) {
                 s.output = ""
                 s.dragging = false
                 s.caret_on = true
+                s.completion_index = 0u64
+                s.completion_dismissed = false
                 algo_viz.shell.clear_output_selection(mut s)
                 algo_viz.shell.ensure_challenge(mut s, i)
             }
