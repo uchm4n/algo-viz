@@ -32,22 +32,34 @@ priv fn drawer_item<Msg>(
     v.button_box(key, label, .Fill, .Fixed { pt: 32.0 }, st, move msg)
 }
 
-priv fn section_heading<Msg>(
+priv fn section_toggle<Msg>(
     mut v: ui.View<Msg>,
     key: str,
     label: str,
+    open: bool,
     theme: ui.tokens.Theme,
+    move msg: Msg,
 ) {
     let t = match theme {
         ui.tokens.Theme.Light => ui.Theme.light()
         ui.tokens.Theme.Dark => ui.Theme.dark()
     }
-    let st = v.style(ui.Style {
+    let label_st = v.style(ui.Style {
         color: .Some(t.muted)
         font: ui.Font.sized(11.0, ui.FACE_SEMIBOLD)
-        pad: ui.Insets { left: 12.0, top: 0.0, right: 0.0, bottom: 0.0 }
     })
-    v.text(key, label, st)
+    let st = v.style(ui.Style {
+        hover_bg: .Some(t.subtle.with_alpha(0.10))
+        pressed_bg: .Some(t.subtle.with_alpha(0.18))
+        radius: 5.0
+        pad: ui.Insets { left: 8.0, top: 4.0, right: 8.0, bottom: 4.0 }
+    })
+    let symbol = if open { "chevron.down" } else { "chevron.right" }
+    v.row(key, ui.Box { w: .Fill, h: .Fixed { pt: 26.0 }, gap: 5.0, align: .Center, style: st }) { mut v =>
+        v.on_click(move msg)
+        v.system_symbol("chevron", symbol, 12.0, 10.0, ui.FACE_MEDIUM, ui.IconTint.Color { color: t.muted })
+        v.text("label", label, label_st)
+    }
 }
 
 pub fn menu(s: algo_viz.State, mut v: ui.View<algo_viz.Msg>) {
@@ -79,18 +91,22 @@ pub fn menu(s: algo_viz.State, mut v: ui.View<algo_viz.Msg>) {
             }) { mut v =>
                 v.text("title", "Menu", title_st)
                 v.col("nav", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
-                    section_heading(mut v, "heading-learn", "Learn", s.theme)
-                    let specs = algo_viz.algos.all()
-                    for i in 0..specs.len() {
-                        let active = i == s.algo && (s.page is .Learn)
-                        drawer_item(mut v, "item-${i}", specs[i].title, active, s.theme, algo_viz.Msg.Select(i))
+                    section_toggle(mut v, "heading-learn", "Learn", s.learn_open, s.theme, algo_viz.Msg.ToggleLearn)
+                    if s.learn_open {
+                        let specs = algo_viz.algos.all()
+                        for i in 0..specs.len() {
+                            let active = i == s.algo && (s.page is .Learn)
+                            drawer_item(mut v, "item-${i}", specs[i].title, active, s.theme, algo_viz.Msg.Select(i))
+                        }
                     }
-                    v.spacer("section-gap", .Fill, .Fixed { pt: 8.0 })
-                    section_heading(mut v, "heading-challenges", "Challenges", s.theme)
-                    let cs = algo_viz.challenges.all()
-                    for i in 0..cs.len() {
-                        let active = if active_challenge is .Some(id) { id == i } else { false }
-                        drawer_item(mut v, "challenge-${i}", cs[i].title, active, s.theme, algo_viz.Msg.Challenge(i))
+                    v.spacer("section-gap", .Fill, .Fixed { pt: 4.0 })
+                    section_toggle(mut v, "heading-challenges", "Challenges", s.challenges_open, s.theme, algo_viz.Msg.ToggleChallenges)
+                    if s.challenges_open {
+                        let cs = algo_viz.challenges.all()
+                        for i in 0..cs.len() {
+                            let active = if active_challenge is .Some(id) { id == i } else { false }
+                            drawer_item(mut v, "challenge-${i}", cs[i].title, active, s.theme, algo_viz.Msg.Challenge(i))
+                        }
                     }
                     v.spacer("grow", .Fill, .Fill)
                     ui.kit.divider_h(mut v, "sep", s.theme)

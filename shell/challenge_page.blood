@@ -1,17 +1,185 @@
 namespace algo_viz.shell
 
+const DIVIDER_W: f32 = 10.0
+const MIN_PANE_W: f32 = 220.0
+const DRAWER_W: f32 = 260.0
+const PAGE_PAD_X: f32 = 32.0
+
+pub fn split_editor_width(ratio: f32, row_w: f32) -> f32 {
+    let usable: f32 = if row_w > DIVIDER_W { row_w - DIVIDER_W } else { 0.0 }
+    if usable <= 0.0 { return 0.0 }
+    let half = usable * 0.5
+    let min_w = if half < MIN_PANE_W { half } else { MIN_PANE_W }
+    let max_w = usable - min_w
+    let r: f32 = if !std.f32.is_finite(ratio) {
+        0.5
+    } else if ratio < 0.0 {
+        0.0
+    } else if ratio > 1.0 {
+        1.0
+    } else {
+        ratio
+    }
+    let want = usable * r
+    if want < min_w { min_w } else if want > max_w { max_w } else { want }
+}
+
+pub fn split_ratio_from_x(x: f32, row_x: f32, row_w: f32) -> f32 {
+    if !std.f32.is_finite(x) || !std.f32.is_finite(row_x) || !std.f32.is_finite(row_w) {
+        return 0.5
+    }
+    let usable: f32 = if row_w > DIVIDER_W { row_w - DIVIDER_W } else { 0.0 }
+    if usable <= 0.0 { return 0.5 }
+    let half = usable * 0.5
+    let min_w = if half < MIN_PANE_W { half } else { MIN_PANE_W }
+    let max_w = usable - min_w
+    let want = x - row_x - DIVIDER_W * 0.5
+    let clamped = if want < min_w { min_w } else if want > max_w { max_w } else { want }
+    clamped / usable
+}
+
+pub fn resize_cursor_active(s: algo_viz.State) -> bool {
+    (s.page is .Challenge(_)) && s.open && (s.divider_hover || s.divider_dragging)
+}
+
+pub fn sync_cursor(mut s: algo_viz.State) needs { ui.WindowHost } {
+    let want = if resize_cursor_active(s) {
+        ui.PointerCursor.ResizeEW.raw()
+    } else {
+        ui.PointerCursor.Default.raw()
+    }
+    if want != s.cursor_kind {
+        s.cursor_kind = want
+        if s.host != 0u64 {
+            let _ = ui.WindowHost.set_cursor(s.host, want)
+        }
+    }
+}
+
+test "split pane width and drag math" {
+    assert algo_viz.shell.split_editor_width(0.5, 796.0) == 393.0
+    assert algo_viz.shell.split_editor_width(0.0, 796.0) == 220.0
+    assert algo_viz.shell.split_editor_width(1.0, 796.0) == 566.0
+    assert algo_viz.shell.split_editor_width(0.5, 100.0) == 45.0
+    assert algo_viz.shell.split_editor_width(0.5, 5.0) == 0.0
+    assert algo_viz.shell.split_ratio_from_x(690.0, 292.0, 796.0) == 0.5
+    let r2 = algo_viz.shell.split_ratio_from_x(0.0, 292.0, 796.0)
+    let w2 = algo_viz.shell.split_editor_width(r2, 796.0)
+    assert w2 > 219.99 && w2 < 220.01
+    let r3 = algo_viz.shell.split_ratio_from_x(2000.0, 292.0, 796.0)
+    let w3 = algo_viz.shell.split_editor_width(r3, 796.0)
+    assert w3 > 565.99 && w3 < 566.01
+    assert algo_viz.shell.split_ratio_from_x(0.0, 0.0, 5.0) == 0.5
+}
+
+test "resize cursor is active only while hovering or dragging on an open challenge page" {
+    let s = algo_viz.State {}
+    assert !algo_viz.shell.resize_cursor_active(s)
+    s.page = .Challenge(0u64)
+    assert !algo_viz.shell.resize_cursor_active(s)
+    s.divider_hover = true
+    assert algo_viz.shell.resize_cursor_active(s)
+    s.open = false
+    assert !algo_viz.shell.resize_cursor_active(s)
+    s.open = true
+    s.divider_hover = false
+    s.divider_dragging = true
+    assert algo_viz.shell.resize_cursor_active(s)
+}
+
+test "sync cursor updates only on desired changes" {
+    provide { ui.WindowHost } {
+        let s = algo_viz.State {}
+        algo_viz.shell.sync_cursor(mut s)
+        assert s.cursor_kind == ui.PointerCursor.Default.raw()
+        s.page = .Challenge(0u64)
+        s.divider_hover = true
+        algo_viz.shell.sync_cursor(mut s)
+        assert s.cursor_kind == ui.PointerCursor.ResizeEW.raw()
+        s.divider_hover = false
+        algo_viz.shell.sync_cursor(mut s)
+        assert s.cursor_kind == ui.PointerCursor.Default.raw()
+    }
+}
+
 pub fn challenge_page(s: algo_viz.State, mut v: ui.View<algo_viz.Msg>) {
     let p = algo_viz.shell.palette(s.theme)
     let .Challenge(idx) = s.page else { return }
     let specs = algo_viz.challenges.all()
     let spec = specs[idx]
     v.col("challenge-page", ui.Box { w: .Fill, h: .Fill, gap: 12.0 }) { mut v =>
+        v.key(.Enter, ui.Mods { cmd: true }, algo_viz.Msg.Run)
         let title_st = v.style(ui.Style { color: .Some(p.ink), font: ui.Font.sized(22.0, ui.FACE_SEMIBOLD) })
         let prompt_st = v.style(ui.Style { color: .Some(p.muted), font: ui.Font.sized(13.0, ui.FACE_REGULAR) })
         v.text("title", spec.title, title_st)
         v.text("prompt", spec.prompt, prompt_st)
-        v.row("split", ui.Box { w: .Fill, h: .Fill, gap: 20.0 }) { mut v =>
-            algo_viz.shell.editor_panel(s, mut v)
+        let drawer_w: f32 = if s.open { DRAWER_W } else { 0.0 }
+        let row_x: f32 = drawer_w + PAGE_PAD_X
+        let row_w: f32 = v.width() - drawer_w - PAGE_PAD_X * 2.0
+        let ed_w = algo_viz.shell.split_editor_width(s.split_ratio, row_w)
+        let divider_active = s.divider_hover || s.divider_dragging
+        let divider_st = v.style(ui.Style {
+            bg: .Some(if divider_active { p.brick } else { p.line })
+            radius: 1.0
+        })
+        let divider_line_w: f32 = if divider_active { 2.0 } else { 1.0 }
+        v.row("split", ui.Box { w: .Fill, h: .Fill, gap: 0.0 }) { mut v =>
+            v.col("editor-col", ui.Box { w: .Fixed { pt: ed_w }, h: .Fill }) { mut v =>
+                algo_viz.shell.editor_panel(s, mut v)
+            }
+            let dragging = s.divider_dragging
+            let hovered = s.divider_hover
+            v.col("split-divider", ui.Box { w: .Fixed { pt: DIVIDER_W }, h: .Fill, align: .Center }) { mut v =>
+                v.rect("line", ui.Box { w: .Fixed { pt: divider_line_w }, h: .Fill, style: divider_st })
+            }
+            v.on_input { move e =>
+                let ex = e.x
+                let ey = e.y
+                let er = e.rect
+                let px = er.x + ex
+                match move e.kind {
+                    .Down { button, .. } => {
+                        if button is .Left && !dragging {
+                            .Send(algo_viz.Msg.DividerDown)
+                        } else {
+                            .Pass
+                        }
+                    }
+                    .Move => {
+                        if dragging {
+                            let r = algo_viz.shell.split_ratio_from_x(px, row_x, row_w)
+                            .Send(algo_viz.Msg.SetSplit(r))
+                        } else if !hovered {
+                            .Send(algo_viz.Msg.DividerHover(true))
+                        } else {
+                            .Pass
+                        }
+                    }
+                    .Leave => {
+                        if !dragging && hovered {
+                            .Send(algo_viz.Msg.DividerHover(false))
+                        } else {
+                            .Pass
+                        }
+                    }
+                    .Up { button, .. } => {
+                        if button is .Left && dragging {
+                            let inside = ex >= 0.0 && ey >= 0.0 && ex <= er.w && ey <= er.h
+                            .Send(algo_viz.Msg.DividerUp(inside))
+                        } else {
+                            .Pass
+                        }
+                    }
+                    .Cancel => {
+                        if dragging {
+                            .Send(algo_viz.Msg.DividerUp(false))
+                        } else {
+                            .Pass
+                        }
+                    }
+                    _ => .Pass,
+                }
+            }
             let panel_st = v.style(ui.Style { bg: .Some(p.surface), border_w: 1.0, border: .Some(p.line), radius: 8.0 })
             v.col("output-panel", ui.Box {
                 w: .Fill
@@ -20,15 +188,18 @@ pub fn challenge_page(s: algo_viz.State, mut v: ui.View<algo_viz.Msg>) {
                 pad: ui.Insets.all(18.0)
                 style: panel_st
             }) { mut v =>
-                ui.kit.button(mut v, "run", "Run", ui.kit.ButtonStyle { kind: .Primary, size: .Md }, s.theme, algo_viz.Msg.Run)
                 let (status_text, status_color) = match s.outcome {
-                    .NotRun => ("Run your code to check the tests.", p.muted)
+                    .NotRun => ("Press ⌘↵ to run the tests.", p.muted)
                     .Passed => ("All tests passed", p.olive)
                     .Failed => ("Tests failed", p.brick)
                     .Error => ("Could not run", p.brick)
                 }
                 let status_st = v.style(ui.Style { color: .Some(status_color), font: ui.Font.sized(13.0, ui.FACE_MEDIUM) })
                 v.text("status", status_text, status_st)
+                if !(s.outcome is .NotRun) {
+                    let hint_st = v.style(ui.Style { color: .Some(p.muted), font: ui.Font.sized(11.0, ui.FACE_REGULAR) })
+                    v.text("run-hint", "⌘↵ to run again", hint_st)
+                }
                 let mono = ui.Font.sized(12.0, ui.FACE_MONO)
                 v.scroll("result-scroll", ui.Box { w: .Fill, h: .Fill }) { mut v =>
                     if s.outcome is .NotRun || s.output.len() == 0u64 {

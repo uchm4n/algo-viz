@@ -158,7 +158,13 @@ pub fn editor_panel(s: algo_viz.State, mut v: ui.View<algo_viz.Msg>) {
                                 let ey = e.y
                                 match move e.kind {
                                     .Text { text } => .Send(algo_viz.Msg.EditorInput(.Text(move text)))
-                                    .Key { key, .. } => .Send(algo_viz.Msg.EditorInput(.Key(key, mods)))
+                                    .Key { key, .. } => {
+                                        if key is .Enter && mods.cmd {
+                                            .Send(algo_viz.Msg.Run)
+                                        } else {
+                                            .Send(algo_viz.Msg.EditorInput(.Key(key, mods)))
+                                        }
+                                    }
                                     .Down { button, .. } => {
                                         if button is .Left {
                                             let (line, col) = algo_viz.shell.pointer_pos(ex, ey, char_w, last_line)

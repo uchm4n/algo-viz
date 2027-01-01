@@ -16,7 +16,7 @@ The drawer menu opens on launch, pushes the page aside, switches algorithms, and
 
 ## Challenges
 
-Challenges live in the drawer beside the algorithm library. Pick **Bubble Sort** or **Binary Search**, edit the starter code in Blood, Python, or JavaScript, and press **Run** to execute the tests and see the results in the output panel. Code runs with the installed `blood`, `python3`, and `node` runtimes (they must be on `PATH`) with a 3-second timeout; there is no execution sandbox. Editors stay in memory per challenge and language while the app runs and reset on relaunch.
+Challenges live in the drawer beside the algorithm library; both drawer sections have foldable headings. Pick **Bubble Sort** or **Binary Search**, edit the starter code in Blood, Python, or JavaScript, and press **Command+Enter (⌘↵)** to execute the tests and see the results in the output panel; drag the divider between editor and output to resize them. Code runs with the installed `blood`, `python3`, and `node` runtimes (they must be on `PATH`) with a 3-second timeout; there is no execution sandbox. Editors stay in memory per challenge and language while the app runs and reset on relaunch.
 
 ## Demo
 

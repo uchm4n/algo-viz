@@ -269,6 +269,15 @@ pub fn editor_input_host(mut s: algo_viz.State, move input: EditorInput) needs {
     }
 }
 
+test "command enter is not inserted as a newline in the editor" {
+    let s = algo_viz.State {}
+    algo_viz.apply(mut s, algo_viz.Msg.Challenge(0u64))
+    editor_input(mut s, .Key(.Char { ch: 'a' }, ui.Mods { cmd: true }))
+    editor_input(mut s, .Text("abc"))
+    editor_input(mut s, .Key(.Enter, ui.Mods { cmd: true }))
+    assert current_editor_text(s) == "abc"
+}
+
 test "editor helpers map lines and slots" {
     assert lang_index(.Blood) == 0u64 && lang_index(.Python) == 1u64 && lang_index(.JavaScript) == 2u64
     assert slot_index(2u64, .Python) == 7u64

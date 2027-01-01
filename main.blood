@@ -14,6 +14,12 @@ pub enum Msg {
     SetSpeed(f32)
     TogglePlay
     ToggleLoop
+    ToggleLearn
+    ToggleChallenges
+    DividerHover(bool)
+    DividerDown
+    DividerUp(bool)
+    SetSplit(f32)
     Tick
     Run
     EditorInput(algo_viz.shell.EditorInput)
@@ -34,6 +40,12 @@ pub struct State {
     outcome: algo_viz.shell.Outcome = .NotRun
     output: str = ""
     host: u64 = 0
+    learn_open: bool = true
+    challenges_open: bool = true
+    split_ratio: f32 = 0.5
+    divider_hover: bool = false
+    divider_dragging: bool = false
+    cursor_kind: u32 = 0u32
 }
 
 pub fn tick_ms(speed: f32) -> i64 {
@@ -43,8 +55,16 @@ pub fn tick_ms(speed: f32) -> i64 {
 
 pub fn apply(mut s: State, move msg: Msg) {
     match move msg {
-        Msg.Open => s.open = true
-        Msg.Close => s.open = false
+        Msg.Open => {
+            s.open = true
+            s.divider_hover = false
+            s.divider_dragging = false
+        }
+        Msg.Close => {
+            s.open = false
+            s.divider_hover = false
+            s.divider_dragging = false
+        }
         Msg.Select(i) => {
             let specs = algo_viz.algos.all()
             if i < specs.len() {
@@ -52,6 +72,8 @@ pub fn apply(mut s: State, move msg: Msg) {
                 s.algo = i
                 s.step = 0u64
                 s.playing = true
+                s.divider_hover = false
+                s.divider_dragging = false
             }
         }
         Msg.Challenge(i) => {
@@ -62,11 +84,15 @@ pub fn apply(mut s: State, move msg: Msg) {
                 s.outcome = .NotRun
                 s.output = ""
                 s.dragging = false
+                s.divider_hover = false
+                s.divider_dragging = false
             }
         }
         Msg.Settings => {
             s.page = .Settings
             s.dragging = false
+            s.divider_hover = false
+            s.divider_dragging = false
         }
         Msg.SetTheme(t) => s.theme = t
         Msg.SetLang(l) => {
@@ -90,6 +116,22 @@ pub fn apply(mut s: State, move msg: Msg) {
             }
         }
         Msg.ToggleLoop => s.looping = !s.looping
+        Msg.ToggleLearn => s.learn_open = !s.learn_open
+        Msg.ToggleChallenges => s.challenges_open = !s.challenges_open
+        Msg.DividerHover(h) => s.divider_hover = h
+        Msg.DividerDown => {
+            s.divider_dragging = true
+            s.divider_hover = true
+        }
+        Msg.DividerUp(inside) => {
+            s.divider_dragging = false
+            s.divider_hover = inside
+        }
+        Msg.SetSplit(r) => {
+            if std.f32.is_finite(r) {
+                s.split_ratio = if r < 0.0 { 0.0 } else if r > 1.0 { 1.0 } else { r }
+            }
+        }
         Msg.Tick => {
             if (s.page is .Learn) && s.playing {
                 let specs = algo_viz.algos.all()
@@ -168,6 +210,7 @@ pub fn main() -> u8 {
                 Msg.EditorInput(input) => algo_viz.shell.editor_input_host(mut s, move input),
                 other => algo_viz.apply(mut s, move other),
             }
+            algo_viz.shell.sync_cursor(mut s)
         })
         if !r.is_open(.Main) { return 2u8 }
         s.host = r.window_handle(.Main)
@@ -178,6 +221,7 @@ pub fn main() -> u8 {
                     Msg.EditorInput(input) => algo_viz.shell.editor_input_host(mut s, move input),
                     other => algo_viz.apply(mut s, move other),
                 }
+                algo_viz.shell.sync_cursor(mut s)
             })
         }
         0u8
@@ -331,6 +375,42 @@ test "select restarts a paused run" {
     assert !s.playing
     apply(mut s, Msg.Select(2u64))
     assert s.algo == 2u64 && s.step == 0u64 && s.playing && !s.looping
+}
+
+test "foldable sections and divider state" {
+    let s = State {}
+    assert s.learn_open && s.challenges_open
+    assert s.split_ratio == 0.5
+    assert !s.divider_hover && !s.divider_dragging
+    apply(mut s, Msg.ToggleLearn)
+    assert !s.learn_open && s.challenges_open
+    apply(mut s, Msg.ToggleChallenges)
+    assert !s.learn_open && !s.challenges_open
+    apply(mut s, Msg.ToggleLearn)
+    apply(mut s, Msg.ToggleChallenges)
+    assert s.learn_open && s.challenges_open
+    apply(mut s, Msg.DividerHover(true))
+    assert s.divider_hover && !s.divider_dragging
+    apply(mut s, Msg.DividerDown)
+    assert s.divider_dragging && s.divider_hover
+    apply(mut s, Msg.SetSplit(0.3))
+    assert s.split_ratio == 0.3
+    apply(mut s, Msg.DividerUp(false))
+    assert !s.divider_dragging && !s.divider_hover
+    apply(mut s, Msg.SetSplit(-5.0))
+    assert s.split_ratio == 0.0
+    apply(mut s, Msg.SetSplit(2.0))
+    assert s.split_ratio == 1.0
+    apply(mut s, Msg.DividerHover(true))
+    apply(mut s, Msg.Select(0u64))
+    assert !s.divider_hover && !s.divider_dragging
+    apply(mut s, Msg.DividerHover(true))
+    apply(mut s, Msg.Settings)
+    assert !s.divider_hover && !s.divider_dragging
+    apply(mut s, Msg.Challenge(0u64))
+    apply(mut s, Msg.DividerDown)
+    apply(mut s, Msg.Close)
+    assert !s.divider_hover && !s.divider_dragging
 }
 
 test "speed maps to tick interval" {

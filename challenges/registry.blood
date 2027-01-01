@@ -11,13 +11,13 @@ pub fn all() -> [ChallengeSpec; 2] {
     [
         ChallengeSpec {
             title: "Bubble Sort"
-            prompt: "Write bubble_sort so it sorts the array in ascending order. Choose a language tab and press Run to check the tests."
+            prompt: "Write bubble_sort so it sorts the array in ascending order. Choose a language tab and press Command+Enter to run the tests."
             starter: algo_viz.challenges.bubble_sort.starter
             harness: algo_viz.challenges.bubble_sort.harness
         }
         ChallengeSpec {
             title: "Binary Search"
-            prompt: "Write binary_search(a, target) that returns the index of target in the sorted array a, or -1 when it is not present. Choose a language tab and press Run to check the tests."
+            prompt: "Write binary_search(a, target) that returns the index of target in the sorted array a, or -1 when it is not present. Choose a language tab and press Command+Enter to run the tests."
             starter: algo_viz.challenges.binary_search.starter
             harness: algo_viz.challenges.binary_search.harness
         }
