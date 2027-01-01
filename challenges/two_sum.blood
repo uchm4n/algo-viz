@@ -1,0 +1,125 @@
+namespace algo_viz.challenges.two_sum
+
+const STARTER_BLOOD: str = r#"pub fn two_sum(nums: [i64], target: i64) -> Vec<i64> {
+    // Write your code here
+    let out: Vec<i64> = []
+    out
+}"#
+
+const STARTER_PYTHON: str = r#"def two_sum(nums, target):
+    # Write your code here
+    return []"#
+
+const STARTER_JAVASCRIPT: str = r#"function twoSum(nums, target) {
+  // Write your code here
+  return [];
+}"#
+
+const HARNESS_BLOOD: str = r#"fn __algo_viz_fmt(a: Vec<i64>) -> str {
+    let out = "["
+    for i in 0..a.len() {
+        if i > 0u64 {
+            out.push(", ")
+        }
+        out.push("${a[i]}")
+    }
+    out.push("]")
+    out
+}
+
+fn __algo_viz_check(mut passed: u64, n: u64, got: Vec<i64>, want: Vec<i64>) -> u64 needs { std.sys.Stdio } {
+    let same = got.len() == 2u64 && want.len() == 2u64
+        && ((got[0] == want[0] && got[1] == want[1]) || (got[0] == want[1] && got[1] == want[0]))
+    if same {
+        std.sys.Stdio.eprintln("ok ${n}")
+        passed + 1u64
+    } else {
+        std.sys.Stdio.eprintln("FAIL ${n}: expected ${__algo_viz_fmt(want)}, got ${__algo_viz_fmt(got)}")
+        passed
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let passed = 0u64
+        passed = __algo_viz_check(mut passed, 1u64, two_sum([2, 7, 11, 15], 9), [0, 1])
+        passed = __algo_viz_check(mut passed, 2u64, two_sum([3, 2, 4], 6), [1, 2])
+        passed = __algo_viz_check(mut passed, 3u64, two_sum([3, 3], 6), [0, 1])
+        if passed == 3u64 {
+            0u8
+        } else {
+            1u8
+        }
+    }
+}"#
+
+const HARNESS_PYTHON: str = r#"import sys
+
+
+def __algo_viz_check(passed, n, got, want):
+    if isinstance(got, list) and sorted(got) == sorted(want):
+        print(f"ok {n}")
+        return passed + 1
+    print(f"FAIL {n}: expected {want}, got {got}")
+    return passed
+
+
+__algo_viz_passed = 0
+__algo_viz_passed = __algo_viz_check(__algo_viz_passed, 1, two_sum([2, 7, 11, 15], 9), [0, 1])
+__algo_viz_passed = __algo_viz_check(__algo_viz_passed, 2, two_sum([3, 2, 4], 6), [1, 2])
+__algo_viz_passed = __algo_viz_check(__algo_viz_passed, 3, two_sum([3, 3], 6), [0, 1])
+sys.exit(0 if __algo_viz_passed == 3 else 1)"#
+
+const HARNESS_JAVASCRIPT: str = r#"function __algo_viz_same(got, want) {
+  if (!Array.isArray(got) || got.length !== want.length) return false;
+  const g = [...got].sort((a, b) => a - b);
+  const w = [...want].sort((a, b) => a - b);
+  return g.every((v, i) => v === w[i]);
+}
+
+function __algo_viz_check(passed, n, got, want) {
+  if (__algo_viz_same(got, want)) {
+    console.log(`ok ${n}`);
+    return passed + 1;
+  }
+  console.log(`FAIL ${n}: expected [${want}], got [${got}]`);
+  return passed;
+}
+
+let __algo_viz_passed = 0;
+__algo_viz_passed = __algo_viz_check(__algo_viz_passed, 1, twoSum([2, 7, 11, 15], 9), [0, 1]);
+__algo_viz_passed = __algo_viz_check(__algo_viz_passed, 2, twoSum([3, 2, 4], 6), [1, 2]);
+__algo_viz_passed = __algo_viz_check(__algo_viz_passed, 3, twoSum([3, 3], 6), [0, 1]);
+process.exit(__algo_viz_passed === 3 ? 0 : 1);"#
+
+pub fn starter(lang: algo_viz.algos.Lang) -> str {
+    match lang {
+        algo_viz.algos.Lang.Blood => STARTER_BLOOD
+        algo_viz.algos.Lang.Python => STARTER_PYTHON
+        algo_viz.algos.Lang.JavaScript => STARTER_JAVASCRIPT
+    }
+}
+
+pub fn harness(lang: algo_viz.algos.Lang) -> str {
+    match lang {
+        algo_viz.algos.Lang.Blood => HARNESS_BLOOD
+        algo_viz.algos.Lang.Python => HARNESS_PYTHON
+        algo_viz.algos.Lang.JavaScript => HARNESS_JAVASCRIPT
+    }
+}
+
+test "two sum starters and harnesses exist and differ" {
+    let sb = starter(.Blood)
+    let sp = starter(.Python)
+    let sj = starter(.JavaScript)
+    assert sb.len() > 0u64 && sp.len() > 0u64 && sj.len() > 0u64
+    assert sb != sp && sb != sj && sp != sj
+    assert sb.contains("two_sum") && sp.contains("two_sum") && sj.contains("twoSum")
+    let hb = harness(.Blood)
+    let hp = harness(.Python)
+    let hj = harness(.JavaScript)
+    assert hb.len() > 0u64 && hp.len() > 0u64 && hj.len() > 0u64
+    assert hb != hp && hb != hj && hp != hj
+    assert hb.contains("ok") && hp.contains("ok") && hj.contains("ok")
+    assert hb.contains("FAIL") && hp.contains("FAIL") && hj.contains("FAIL")
+}

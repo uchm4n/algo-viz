@@ -4,6 +4,7 @@ const DIVIDER_W: f32 = 10.0
 const MIN_PANE_W: f32 = 220.0
 const DRAWER_W: f32 = 260.0
 const PAGE_PAD_X: f32 = 32.0
+const PROBLEM_H: f32 = 150.0
 
 pub fn split_editor_width(ratio: f32, row_w: f32) -> f32 {
     let usable: f32 = if row_w > DIVIDER_W { row_w - DIVIDER_W } else { 0.0 }
@@ -110,9 +111,62 @@ pub fn challenge_page(s: algo_viz.State, mut v: ui.View<algo_viz.Msg>) {
     v.col("challenge-page", ui.Box { w: .Fill, h: .Fill, gap: 12.0 }) { mut v =>
         v.key(.Enter, ui.Mods { cmd: true }, algo_viz.Msg.Run)
         let title_st = v.style(ui.Style { color: .Some(p.ink), font: ui.Font.sized(22.0, ui.FACE_SEMIBOLD) })
-        let prompt_st = v.style(ui.Style { color: .Some(p.muted), font: ui.Font.sized(13.0, ui.FACE_REGULAR) })
-        v.text("title", spec.title, title_st)
-        v.text("prompt", spec.prompt, prompt_st)
+        let (diff_label, diff_color) = match spec.difficulty {
+            .Easy => ("Easy", p.olive)
+            .Medium => ("Medium", p.ochre)
+            .Hard => ("Hard", p.brick)
+        }
+        let badge_st = v.style(ui.Style {
+            bg: .Some(p.tile)
+            border_w: 1.0
+            border: .Some(p.line)
+            radius: 9.0
+            pad: ui.Insets { left: 8.0, top: 3.0, right: 8.0, bottom: 3.0 }
+        })
+        let badge_label_st = v.style(ui.Style { color: .Some(diff_color), font: ui.Font.sized(11.0, ui.FACE_SEMIBOLD) })
+        v.row("title-row", ui.Box { w: .Fill, h: .Hug, gap: 10.0, align: .Center }) { mut v =>
+            v.text("title", spec.title, title_st)
+            v.col("difficulty", ui.Box { w: .Hug, h: .Hug, style: badge_st }) { mut v =>
+                v.text("label", diff_label, badge_label_st)
+            }
+        }
+        let problem_box_st = v.style(ui.Style { bg: .Some(p.surface), border_w: 1.0, border: .Some(p.line), radius: 8.0 })
+        let section_st = v.style(ui.Style { color: .Some(p.muted), font: ui.Font.sized(11.0, ui.FACE_SEMIBOLD) })
+        let desc_st = v.style(ui.Style { color: .Some(p.ink), font: ui.Font.sized(13.0, ui.FACE_REGULAR) })
+        let ex_st = v.style(ui.Style { color: .Some(p.ink), font: ui.Font.sized(12.0, ui.FACE_MONO) })
+        let con_st = v.style(ui.Style { color: .Some(p.ink), font: ui.Font.sized(12.0, ui.FACE_REGULAR) })
+        v.col("problem-box", ui.Box { w: .Fill, h: .Fixed { pt: PROBLEM_H }, style: problem_box_st }) { mut v =>
+            v.scroll("problem-scroll", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(14.0) }) { mut v =>
+                v.col("problem-body", ui.Box { w: .Fill, h: .Hug, gap: 8.0 }) { mut v =>
+                    let dlines = std.text.lines(spec.description)
+                    v.col("desc", ui.Box { w: .Fill, h: .Hug, gap: 2.0 }) { mut v =>
+                        for i in 0..dlines.len() {
+                            let raw = dlines[i]
+                            let line: str = if raw.len() == 0u64 { " " } else { raw }
+                            v.text("d-${i}", line, desc_st)
+                        }
+                    }
+                    v.text("examples-label", "Examples", section_st)
+                    let elines = std.text.lines(spec.examples)
+                    v.col("examples", ui.Box { w: .Fill, h: .Hug, gap: 2.0 }) { mut v =>
+                        for i in 0..elines.len() {
+                            let raw = elines[i]
+                            let line: str = if raw.len() == 0u64 { " " } else { raw }
+                            v.text("e-${i}", line, ex_st)
+                        }
+                    }
+                    v.text("constraints-label", "Constraints", section_st)
+                    let clines = std.text.lines(spec.constraints)
+                    v.col("constraints", ui.Box { w: .Fill, h: .Hug, gap: 2.0 }) { mut v =>
+                        for i in 0..clines.len() {
+                            let raw = clines[i]
+                            let line: str = if raw.len() == 0u64 { " " } else { raw }
+                            v.text("c-${i}", line, con_st)
+                        }
+                    }
+                }
+            }
+        }
         let drawer_w: f32 = if s.open { DRAWER_W } else { 0.0 }
         let row_x: f32 = drawer_w + PAGE_PAD_X
         let row_w: f32 = v.width() - drawer_w - PAGE_PAD_X * 2.0

@@ -1,0 +1,105 @@
+namespace algo_viz.challenges.contains_duplicate
+
+const STARTER_BLOOD: str = r#"pub fn contains_duplicate(nums: [i64]) -> bool {
+    // Write your code here
+    false
+}"#
+
+const STARTER_PYTHON: str = r#"def contains_duplicate(nums):
+    # Write your code here
+    return False"#
+
+const STARTER_JAVASCRIPT: str = r#"function containsDuplicate(nums) {
+  // Write your code here
+  return false;
+}"#
+
+const HARNESS_BLOOD: str = r#"fn __algo_viz_check(mut passed: u64, n: u64, got: bool, want: bool) -> u64 needs { std.sys.Stdio } {
+    if got == want {
+        std.sys.Stdio.eprintln("ok ${n}")
+        passed + 1u64
+    } else {
+        let g = if got { "true" } else { "false" }
+        let w = if want { "true" } else { "false" }
+        std.sys.Stdio.eprintln("FAIL ${n}: expected ${w}, got ${g}")
+        passed
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let passed = 0u64
+        passed = __algo_viz_check(mut passed, 1u64, contains_duplicate([1, 2, 3, 1]), true)
+        passed = __algo_viz_check(mut passed, 2u64, contains_duplicate([1, 2, 3, 4]), false)
+        passed = __algo_viz_check(mut passed, 3u64, contains_duplicate([1, 1, 1, 3, 3, 4, 3, 2, 4, 2]), true)
+        if passed == 3u64 {
+            0u8
+        } else {
+            1u8
+        }
+    }
+}"#
+
+const HARNESS_PYTHON: str = r#"import sys
+
+
+def __algo_viz_check(passed, n, got, want):
+    if got == want:
+        print(f"ok {n}")
+        return passed + 1
+    print(f"FAIL {n}: expected {want}, got {got}")
+    return passed
+
+
+__algo_viz_passed = 0
+__algo_viz_passed = __algo_viz_check(__algo_viz_passed, 1, contains_duplicate([1, 2, 3, 1]), True)
+__algo_viz_passed = __algo_viz_check(__algo_viz_passed, 2, contains_duplicate([1, 2, 3, 4]), False)
+__algo_viz_passed = __algo_viz_check(__algo_viz_passed, 3, contains_duplicate([1, 1, 1, 3, 3, 4, 3, 2, 4, 2]), True)
+sys.exit(0 if __algo_viz_passed == 3 else 1)"#
+
+const HARNESS_JAVASCRIPT: str = r#"function __algo_viz_check(passed, n, got, want) {
+  if (got === want) {
+    console.log(`ok ${n}`);
+    return passed + 1;
+  }
+  console.log(`FAIL ${n}: expected ${want}, got ${got}`);
+  return passed;
+}
+
+let __algo_viz_passed = 0;
+__algo_viz_passed = __algo_viz_check(__algo_viz_passed, 1, containsDuplicate([1, 2, 3, 1]), true);
+__algo_viz_passed = __algo_viz_check(__algo_viz_passed, 2, containsDuplicate([1, 2, 3, 4]), false);
+__algo_viz_passed = __algo_viz_check(__algo_viz_passed, 3, containsDuplicate([1, 1, 1, 3, 3, 4, 3, 2, 4, 2]), true);
+process.exit(__algo_viz_passed === 3 ? 0 : 1);"#
+
+pub fn starter(lang: algo_viz.algos.Lang) -> str {
+    match lang {
+        algo_viz.algos.Lang.Blood => STARTER_BLOOD
+        algo_viz.algos.Lang.Python => STARTER_PYTHON
+        algo_viz.algos.Lang.JavaScript => STARTER_JAVASCRIPT
+    }
+}
+
+pub fn harness(lang: algo_viz.algos.Lang) -> str {
+    match lang {
+        algo_viz.algos.Lang.Blood => HARNESS_BLOOD
+        algo_viz.algos.Lang.Python => HARNESS_PYTHON
+        algo_viz.algos.Lang.JavaScript => HARNESS_JAVASCRIPT
+    }
+}
+
+test "contains duplicate starters and harnesses exist and differ" {
+    let sb = starter(.Blood)
+    let sp = starter(.Python)
+    let sj = starter(.JavaScript)
+    assert sb.len() > 0u64 && sp.len() > 0u64 && sj.len() > 0u64
+    assert sb != sp && sb != sj && sp != sj
+    assert sb.contains("contains_duplicate") && sp.contains("contains_duplicate") && sj.contains("containsDuplicate")
+    let hb = harness(.Blood)
+    let hp = harness(.Python)
+    let hj = harness(.JavaScript)
+    assert hb.len() > 0u64 && hp.len() > 0u64 && hj.len() > 0u64
+    assert hb != hp && hb != hj && hp != hj
+    assert hb.contains("ok") && hp.contains("ok") && hj.contains("ok")
+    assert hb.contains("FAIL") && hp.contains("FAIL") && hj.contains("FAIL")
+}

@@ -1,0 +1,103 @@
+namespace algo_viz.challenges.best_time_stock
+
+const STARTER_BLOOD: str = r#"pub fn max_profit(prices: [i64]) -> i64 {
+    // Write your code here
+    0
+}"#
+
+const STARTER_PYTHON: str = r#"def max_profit(prices):
+    # Write your code here
+    return 0"#
+
+const STARTER_JAVASCRIPT: str = r#"function maxProfit(prices) {
+  // Write your code here
+  return 0;
+}"#
+
+const HARNESS_BLOOD: str = r#"fn __algo_viz_check(mut passed: u64, n: u64, got: i64, want: i64) -> u64 needs { std.sys.Stdio } {
+    if got == want {
+        std.sys.Stdio.eprintln("ok ${n}")
+        passed + 1u64
+    } else {
+        std.sys.Stdio.eprintln("FAIL ${n}: expected ${want}, got ${got}")
+        passed
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let passed = 0u64
+        passed = __algo_viz_check(mut passed, 1u64, max_profit([7, 1, 5, 3, 6, 4]), 5)
+        passed = __algo_viz_check(mut passed, 2u64, max_profit([7, 6, 4, 3, 1]), 0)
+        passed = __algo_viz_check(mut passed, 3u64, max_profit([1, 2]), 1)
+        if passed == 3u64 {
+            0u8
+        } else {
+            1u8
+        }
+    }
+}"#
+
+const HARNESS_PYTHON: str = r#"import sys
+
+
+def __algo_viz_check(passed, n, got, want):
+    if got == want:
+        print(f"ok {n}")
+        return passed + 1
+    print(f"FAIL {n}: expected {want}, got {got}")
+    return passed
+
+
+__algo_viz_passed = 0
+__algo_viz_passed = __algo_viz_check(__algo_viz_passed, 1, max_profit([7, 1, 5, 3, 6, 4]), 5)
+__algo_viz_passed = __algo_viz_check(__algo_viz_passed, 2, max_profit([7, 6, 4, 3, 1]), 0)
+__algo_viz_passed = __algo_viz_check(__algo_viz_passed, 3, max_profit([1, 2]), 1)
+sys.exit(0 if __algo_viz_passed == 3 else 1)"#
+
+const HARNESS_JAVASCRIPT: str = r#"function __algo_viz_check(passed, n, got, want) {
+  if (got === want) {
+    console.log(`ok ${n}`);
+    return passed + 1;
+  }
+  console.log(`FAIL ${n}: expected ${want}, got ${got}`);
+  return passed;
+}
+
+let __algo_viz_passed = 0;
+__algo_viz_passed = __algo_viz_check(__algo_viz_passed, 1, maxProfit([7, 1, 5, 3, 6, 4]), 5);
+__algo_viz_passed = __algo_viz_check(__algo_viz_passed, 2, maxProfit([7, 6, 4, 3, 1]), 0);
+__algo_viz_passed = __algo_viz_check(__algo_viz_passed, 3, maxProfit([1, 2]), 1);
+process.exit(__algo_viz_passed === 3 ? 0 : 1);"#
+
+pub fn starter(lang: algo_viz.algos.Lang) -> str {
+    match lang {
+        algo_viz.algos.Lang.Blood => STARTER_BLOOD
+        algo_viz.algos.Lang.Python => STARTER_PYTHON
+        algo_viz.algos.Lang.JavaScript => STARTER_JAVASCRIPT
+    }
+}
+
+pub fn harness(lang: algo_viz.algos.Lang) -> str {
+    match lang {
+        algo_viz.algos.Lang.Blood => HARNESS_BLOOD
+        algo_viz.algos.Lang.Python => HARNESS_PYTHON
+        algo_viz.algos.Lang.JavaScript => HARNESS_JAVASCRIPT
+    }
+}
+
+test "best time to buy stock starters and harnesses exist and differ" {
+    let sb = starter(.Blood)
+    let sp = starter(.Python)
+    let sj = starter(.JavaScript)
+    assert sb.len() > 0u64 && sp.len() > 0u64 && sj.len() > 0u64
+    assert sb != sp && sb != sj && sp != sj
+    assert sb.contains("max_profit") && sp.contains("max_profit") && sj.contains("maxProfit")
+    let hb = harness(.Blood)
+    let hp = harness(.Python)
+    let hj = harness(.JavaScript)
+    assert hb.len() > 0u64 && hp.len() > 0u64 && hj.len() > 0u64
+    assert hb != hp && hb != hj && hp != hj
+    assert hb.contains("ok") && hp.contains("ok") && hj.contains("ok")
+    assert hb.contains("FAIL") && hp.contains("FAIL") && hj.contains("FAIL")
+}

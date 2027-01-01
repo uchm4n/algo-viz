@@ -1,37 +1,137 @@
 namespace algo_viz.challenges
 
+@derive(Copy, Eq)
+pub enum Difficulty { Easy, Medium, Hard }
+
 pub struct ChallengeSpec {
     pub title: str
-    pub prompt: str
+    pub difficulty: Difficulty
+    pub description: str
+    pub examples: str
+    pub constraints: str
     pub starter: fn(algo_viz.algos.Lang) -> str
     pub harness: fn(algo_viz.algos.Lang) -> str
 }
 
-pub fn all() -> [ChallengeSpec; 2] {
+pub fn all() -> [ChallengeSpec; 10] {
     [
         ChallengeSpec {
-            title: "Bubble Sort"
-            prompt: "Write bubble_sort so it sorts the array in ascending order. Choose a language tab and press Command+Enter to run the tests."
-            starter: algo_viz.challenges.bubble_sort.starter
-            harness: algo_viz.challenges.bubble_sort.harness
+            title: "Two Sum"
+            difficulty: .Easy
+            description: "Given an array of integers nums and an integer target, return the indices of the two numbers that add up to target.\n\nEach input has exactly one solution, and you may not use the same element twice. Return the two indices in any order."
+            examples: "Input: nums = [2, 7, 11, 15], target = 9\nOutput: [0, 1]\nExplanation: nums[0] + nums[1] == 9.\n\nInput: nums = [3, 2, 4], target = 6\nOutput: [1, 2]\n\nInput: nums = [3, 3], target = 6\nOutput: [0, 1]"
+            constraints: "2 <= nums.length <= 10^4\n-10^9 <= nums[i] <= 10^9\n-10^9 <= target <= 10^9\nOnly one valid answer exists."
+            starter: algo_viz.challenges.two_sum.starter
+            harness: algo_viz.challenges.two_sum.harness
+        }
+        ChallengeSpec {
+            title: "Valid Parentheses"
+            difficulty: .Easy
+            description: "Given a string s containing just the characters '(', ')', '{', '}', '[' and ']', determine if the input string is valid.\n\nA string is valid if open brackets are closed by the same type of bracket, open brackets are closed in the correct order, and every close bracket has a matching open bracket."
+            examples: "Input: s = \"()\"\nOutput: true\n\nInput: s = \"()[]{}\"\nOutput: true\n\nInput: s = \"(]\"\nOutput: false\n\nInput: s = \"{[]}\"\nOutput: true"
+            constraints: "1 <= s.length <= 10^4\ns consists only of the brackets '()[]{}'."
+            starter: algo_viz.challenges.valid_parentheses.starter
+            harness: algo_viz.challenges.valid_parentheses.harness
+        }
+        ChallengeSpec {
+            title: "Best Time to Buy and Sell Stock"
+            difficulty: .Easy
+            description: "You are given an array prices where prices[i] is the price of a stock on day i.\n\nPick one day to buy and a later day to sell. Return the maximum profit you can make, or 0 if no profitable trade is possible."
+            examples: "Input: prices = [7, 1, 5, 3, 6, 4]\nOutput: 5\nExplanation: Buy on day 2 (price 1) and sell on day 5 (price 6).\n\nInput: prices = [7, 6, 4, 3, 1]\nOutput: 0"
+            constraints: "1 <= prices.length <= 10^5\n0 <= prices[i] <= 10^4"
+            starter: algo_viz.challenges.best_time_stock.starter
+            harness: algo_viz.challenges.best_time_stock.harness
+        }
+        ChallengeSpec {
+            title: "Valid Palindrome"
+            difficulty: .Easy
+            description: "Given a string s, return true if it is a palindrome after converting all uppercase letters to lowercase and removing all non-alphanumeric characters."
+            examples: "Input: s = \"A man, a plan, a canal: Panama\"\nOutput: true\n\nInput: s = \"race a car\"\nOutput: false\n\nInput: s = \" \"\nOutput: true"
+            constraints: "1 <= s.length <= 2 * 10^5\ns consists of printable ASCII characters."
+            starter: algo_viz.challenges.valid_palindrome.starter
+            harness: algo_viz.challenges.valid_palindrome.harness
+        }
+        ChallengeSpec {
+            title: "Maximum Subarray"
+            difficulty: .Medium
+            description: "Given an integer array nums, find the contiguous subarray with the largest sum and return that sum."
+            examples: "Input: nums = [-2, 1, -3, 4, -1, 2, 1, -5, 4]\nOutput: 6\nExplanation: [4, -1, 2, 1] has the largest sum 6.\n\nInput: nums = [1]\nOutput: 1\n\nInput: nums = [5, 4, -1, 7, 8]\nOutput: 23"
+            constraints: "1 <= nums.length <= 10^5\n-10^4 <= nums[i] <= 10^4"
+            starter: algo_viz.challenges.maximum_subarray.starter
+            harness: algo_viz.challenges.maximum_subarray.harness
+        }
+        ChallengeSpec {
+            title: "Contains Duplicate"
+            difficulty: .Easy
+            description: "Given an integer array nums, return true if any value appears at least twice, and false if every element is distinct."
+            examples: "Input: nums = [1, 2, 3, 1]\nOutput: true\n\nInput: nums = [1, 2, 3, 4]\nOutput: false\n\nInput: nums = [1, 1, 1, 3, 3, 4, 3, 2, 4, 2]\nOutput: true"
+            constraints: "1 <= nums.length <= 10^5\n-10^9 <= nums[i] <= 10^9"
+            starter: algo_viz.challenges.contains_duplicate.starter
+            harness: algo_viz.challenges.contains_duplicate.harness
+        }
+        ChallengeSpec {
+            title: "Valid Anagram"
+            difficulty: .Easy
+            description: "Given two strings s and t, return true if t is an anagram of s: it uses exactly the same characters with the same frequencies."
+            examples: "Input: s = \"anagram\", t = \"nagaram\"\nOutput: true\n\nInput: s = \"rat\", t = \"car\"\nOutput: false"
+            constraints: "1 <= s.length, t.length <= 5 * 10^4\ns and t consist of lowercase English letters."
+            starter: algo_viz.challenges.valid_anagram.starter
+            harness: algo_viz.challenges.valid_anagram.harness
+        }
+        ChallengeSpec {
+            title: "Move Zeroes"
+            difficulty: .Easy
+            description: "Given an integer array nums, move all 0s to the end while keeping the relative order of the non-zero elements. Return the resulting array."
+            examples: "Input: nums = [0, 1, 0, 3, 12]\nOutput: [1, 3, 12, 0, 0]\n\nInput: nums = [0]\nOutput: [0]\n\nInput: nums = [1, 2, 3]\nOutput: [1, 2, 3]"
+            constraints: "1 <= nums.length <= 10^4\n-10^9 <= nums[i] <= 10^9"
+            starter: algo_viz.challenges.move_zeroes.starter
+            harness: algo_viz.challenges.move_zeroes.harness
         }
         ChallengeSpec {
             title: "Binary Search"
-            prompt: "Write binary_search(a, target) that returns the index of target in the sorted array a, or -1 when it is not present. Choose a language tab and press Command+Enter to run the tests."
+            difficulty: .Easy
+            description: "Given a sorted array of distinct integers a and a target t, return the index of t if it is present, or -1 otherwise.\n\nYour solution should run in O(log n) time."
+            examples: "Input: a = [1, 3, 5, 7, 9, 11, 13, 15], t = 13\nOutput: 6\n\nInput: a = [1, 3, 5, 7, 9, 11, 13, 15], t = 1\nOutput: 0\n\nInput: a = [1, 3, 5, 7, 9, 11, 13, 15], t = 9\nOutput: 4\n\nInput: a = [1, 3, 5, 7, 9, 11, 13, 15], t = 16\nOutput: -1"
+            constraints: "1 <= a.length <= 10^4\n-10^4 < a[i] < 10^4\nAll values in a are unique and sorted in ascending order."
             starter: algo_viz.challenges.binary_search.starter
             harness: algo_viz.challenges.binary_search.harness
+        }
+        ChallengeSpec {
+            title: "Longest Substring Without Repeating Characters"
+            difficulty: .Medium
+            description: "Given a string s, find the length of the longest substring without repeating characters."
+            examples: "Input: s = \"abcabcbb\"\nOutput: 3\nExplanation: The longest substring is \"abc\".\n\nInput: s = \"bbbbb\"\nOutput: 1\n\nInput: s = \"pwwkew\"\nOutput: 3\nExplanation: The longest substring is \"wke\"."
+            constraints: "0 <= s.length <= 5 * 10^4\ns consists of English letters, digits, symbols and spaces."
+            starter: algo_viz.challenges.longest_substring.starter
+            harness: algo_viz.challenges.longest_substring.harness
         }
     ]
 }
 
-test "challenge registry exposes two challenges" {
+test "challenge registry exposes ten challenges" {
     let cs = algo_viz.challenges.all()
-    assert cs.len() == 2u64
-    assert cs[0].title == "Bubble Sort"
-    assert cs[1].title == "Binary Search"
-    assert cs[0].prompt != cs[1].prompt
-    for i in 0..cs.len() {
-        assert cs[i].prompt.len() > 0u64
+    assert cs.len() == 10u64
+    let titles: [str; 10] = [
+        "Two Sum",
+        "Valid Parentheses",
+        "Best Time to Buy and Sell Stock",
+        "Valid Palindrome",
+        "Maximum Subarray",
+        "Contains Duplicate",
+        "Valid Anagram",
+        "Move Zeroes",
+        "Binary Search",
+        "Longest Substring Without Repeating Characters",
+    ]
+    for i in 0..titles.len() {
+        assert cs[i].title == titles[i]
+        assert cs[i].description.len() > 0u64
+        assert cs[i].examples.len() > 0u64
+        assert cs[i].constraints.len() > 0u64
+        for j in i + 1u64..titles.len() {
+            assert cs[i].title != cs[j].title
+            assert cs[i].description != cs[j].description
+        }
         let b = (cs[i].starter)(.Blood)
         let p = (cs[i].starter)(.Python)
         let j = (cs[i].starter)(.JavaScript)
@@ -44,4 +144,7 @@ test "challenge registry exposes two challenges" {
         assert hb != hp && hb != hj && hp != hj
         assert hb.contains("FAIL") && hp.contains("FAIL") && hj.contains("FAIL")
     }
+    assert cs[4].difficulty is .Medium
+    assert cs[9].difficulty is .Medium
+    assert cs[0].difficulty is .Easy
 }

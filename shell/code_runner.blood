@@ -198,34 +198,212 @@ test "run current ignores states without a ready editor" {
     }
 }
 
-const REF_BUBBLE_BLOOD: str = r#"pub fn bubble_sort(mut a: [i64]) {
-    let n = a.len()
-    for i in 0..n {
-        for j in 0..n - 1u64 - i {
-            if a[j] > a[j + 1u64] {
-                let t = a[j]
-                a[j] = a[j + 1u64]
-                a[j + 1u64] = t
+const REF_TWO_SUM_BLOOD: str = r#"pub fn two_sum(nums: [i64], target: i64) -> Vec<i64> {
+    let out: Vec<i64> = []
+    for i in 0..nums.len() {
+        for j in i + 1u64..nums.len() {
+            if out.len() == 0u64 && nums[i] + nums[j] == target {
+                out.push(i.to_i64())
+                out.push(j.to_i64())
             }
         }
     }
+    out
 }"#
-const REF_BUBBLE_PY: str = r#"def bubble_sort(a):
-    n = len(a)
-    for i in range(n):
-        for j in range(0, n - 1 - i):
-            if a[j] > a[j + 1]:
-                a[j], a[j + 1] = a[j + 1], a[j]
-    return a"#
-const REF_BUBBLE_JS: str = r#"function bubbleSort(a) {
-  for (let i = 0; i < a.length; i++) {
-    for (let j = 0; j < a.length - 1 - i; j++) {
-      if (a[j] > a[j + 1]) {
-        [a[j], a[j + 1]] = [a[j + 1], a[j]];
-      }
+const REF_TWO_SUM_PY: str = r#"def two_sum(nums, target):
+    seen = {}
+    for i, x in enumerate(nums):
+        if target - x in seen:
+            return [seen[target - x], i]
+        seen[x] = i
+    return []"#
+const REF_TWO_SUM_JS: str = r#"function twoSum(nums, target) {
+  const seen = new Map();
+  for (let i = 0; i < nums.length; i++) {
+    const need = target - nums[i];
+    if (seen.has(need)) return [seen.get(need), i];
+    seen.set(nums[i], i);
+  }
+  return [];
+}"#
+const REF_PARENS_BLOOD: str = r#"pub fn is_valid(s: str) -> bool {
+    let stack: Vec<u8> = []
+    for i in 0..s.len() {
+        let c = s.byte(i)
+        if c == 40u8 || c == 123u8 || c == 91u8 {
+            stack.push(c)
+        } else {
+            if stack.len() == 0u64 { return false }
+            let top = stack.pop() ?? 0u8
+            if c == 41u8 && top != 40u8 { return false }
+            if c == 125u8 && top != 123u8 { return false }
+            if c == 93u8 && top != 91u8 { return false }
+        }
+    }
+    stack.len() == 0u64
+}"#
+const REF_PARENS_PY: str = r#"def is_valid(s):
+    pairs = {")": "(", "}": "{", "]": "["}
+    stack = []
+    for ch in s:
+        if ch in pairs:
+            if not stack or stack[-1] != pairs[ch]:
+                return False
+            stack.pop()
+        else:
+            stack.append(ch)
+    return not stack"#
+const REF_PARENS_JS: str = r#"function isValid(s) {
+  const pairs = { ")": "(", "}": "{", "]": "[" };
+  const stack = [];
+  for (const ch of s) {
+    if (ch in pairs) {
+      if (stack.pop() !== pairs[ch]) return false;
+    } else {
+      stack.push(ch);
     }
   }
-  return a;
+  return stack.length === 0;
+}"#
+const REF_STOCK_BLOOD: str = r#"pub fn max_profit(prices: [i64]) -> i64 {
+    let best: i64 = 0
+    let min_price = prices[0]
+    for i in 1u64..prices.len() {
+        let p = prices[i]
+        if p < min_price { min_price = p }
+        let gain = p - min_price
+        if gain > best { best = gain }
+    }
+    best
+}"#
+const REF_STOCK_PY: str = r#"def max_profit(prices):
+    best = 0
+    low = prices[0]
+    for p in prices:
+        low = min(low, p)
+        best = max(best, p - low)
+    return best"#
+const REF_STOCK_JS: str = r#"function maxProfit(prices) {
+  let best = 0;
+  let low = prices[0];
+  for (const p of prices) {
+    low = Math.min(low, p);
+    best = Math.max(best, p - low);
+  }
+  return best;
+}"#
+const REF_PALINDROME_BLOOD: str = r#"fn __ref_alnum(c: u8) -> bool {
+    (c >= 48u8 && c <= 57u8) || (c >= 65u8 && c <= 90u8) || (c >= 97u8 && c <= 122u8)
+}
+fn __ref_lower(c: u8) -> u8 {
+    if c >= 65u8 && c <= 90u8 { c + 32u8 } else { c }
+}
+pub fn is_palindrome(s: str) -> bool {
+    let left: i64 = 0
+    let right: i64 = s.len().to_i64() - 1
+    while left < right {
+        let lc = s.byte(left.to_u64())
+        let rc = s.byte(right.to_u64())
+        if !__ref_alnum(lc) {
+            left += 1
+        } else if !__ref_alnum(rc) {
+            right -= 1
+        } else if __ref_lower(lc) != __ref_lower(rc) {
+            return false
+        } else {
+            left += 1
+            right -= 1
+        }
+    }
+    true
+}"#
+const REF_PALINDROME_PY: str = r#"def is_palindrome(s):
+    t = [c.lower() for c in s if c.isalnum()]
+    return t == t[::-1]"#
+const REF_PALINDROME_JS: str = r#"function isPalindrome(s) {
+  const t = s.toLowerCase().replace(/[^a-z0-9]/g, "");
+  let i = 0;
+  let j = t.length - 1;
+  while (i < j) {
+    if (t[i] !== t[j]) return false;
+    i++;
+    j--;
+  }
+  return true;
+}"#
+const REF_SUBARRAY_BLOOD: str = r#"pub fn max_subarray(nums: [i64]) -> i64 {
+    let best = nums[0]
+    let cur = nums[0]
+    for i in 1u64..nums.len() {
+        let x = nums[i]
+        if cur + x > x { cur = cur + x } else { cur = x }
+        if cur > best { best = cur }
+    }
+    best
+}"#
+const REF_SUBARRAY_PY: str = r#"def max_subarray(nums):
+    best = cur = nums[0]
+    for x in nums[1:]:
+        cur = max(x, cur + x)
+        best = max(best, cur)
+    return best"#
+const REF_SUBARRAY_JS: str = r#"function maxSubArray(nums) {
+  let best = nums[0];
+  let cur = nums[0];
+  for (let i = 1; i < nums.length; i++) {
+    cur = Math.max(nums[i], cur + nums[i]);
+    best = Math.max(best, cur);
+  }
+  return best;
+}"#
+const REF_DUPLICATE_BLOOD: str = r#"pub fn contains_duplicate(nums: [i64]) -> bool {
+    for i in 0..nums.len() {
+        for j in i + 1u64..nums.len() {
+            if nums[i] == nums[j] { return true }
+        }
+    }
+    false
+}"#
+const REF_DUPLICATE_PY: str = r#"def contains_duplicate(nums):
+    return len(set(nums)) != len(nums)"#
+const REF_DUPLICATE_JS: str = r#"function containsDuplicate(nums) {
+  return new Set(nums).size !== nums.length;
+}"#
+const REF_ANAGRAM_BLOOD: str = r#"pub fn is_anagram(s: str, t: str) -> bool {
+    if s.len() != t.len() { return false }
+    let a: Vec<u8> = []
+    let b: Vec<u8> = []
+    for i in 0..s.len() {
+        a.push(s.byte(i))
+        b.push(t.byte(i))
+    }
+    a.sort()
+    b.sort()
+    for i in 0..a.len() {
+        if a[i] != b[i] { return false }
+    }
+    true
+}"#
+const REF_ANAGRAM_PY: str = r#"def is_anagram(s, t):
+    return sorted(s) == sorted(t)"#
+const REF_ANAGRAM_JS: str = r#"function isAnagram(s, t) {
+  return s.split("").sort().join("") === t.split("").sort().join("");
+}"#
+const REF_ZEROES_BLOOD: str = r#"pub fn move_zeroes(nums: [i64]) -> Vec<i64> {
+    let out: Vec<i64> = []
+    for i in 0..nums.len() {
+        if nums[i] != 0 { out.push(nums[i]) }
+    }
+    let zeros = nums.len() - out.len()
+    for _ in 0..zeros { out.push(0) }
+    out
+}"#
+const REF_ZEROES_PY: str = r#"def move_zeroes(nums):
+    return [x for x in nums if x != 0] + [0] * nums.count(0)"#
+const REF_ZEROES_JS: str = r#"function moveZeroes(nums) {
+  const out = nums.filter((x) => x !== 0);
+  while (out.length < nums.length) out.push(0);
+  return out;
 }"#
 const REF_BINARY_BLOOD: str = r#"pub fn binary_search(a: [i64], t: i64) -> i64 {
     let lo: i64 = 0
@@ -265,6 +443,46 @@ const REF_BINARY_JS: str = r#"function binarySearch(a, target) {
   }
   return -1;
 }"#
+const REF_SUBSTRING_BLOOD: str = r#"pub fn length_of_longest_substring(s: str) -> i64 {
+    let best: i64 = 0
+    for i in 0..s.len() {
+        let seen: Vec<u8> = []
+        for j in i..s.len() {
+            let c = s.byte(j)
+            let dup = false
+            for k in 0..seen.len() {
+                if seen[k] == c { dup = true }
+            }
+            if dup { break }
+            seen.push(c)
+            let len = (j - i + 1u64).to_i64()
+            if len > best { best = len }
+        }
+    }
+    best
+}"#
+const REF_SUBSTRING_PY: str = r#"def length_of_longest_substring(s):
+    seen = {}
+    best = 0
+    start = 0
+    for i, ch in enumerate(s):
+        if ch in seen and seen[ch] >= start:
+            start = seen[ch] + 1
+        seen[ch] = i
+        best = max(best, i - start + 1)
+    return best"#
+const REF_SUBSTRING_JS: str = r#"function lengthOfLongestSubstring(s) {
+  const seen = new Map();
+  let best = 0;
+  let start = 0;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (seen.has(ch) && seen.get(ch) >= start) start = seen.get(ch) + 1;
+    seen.set(ch, i);
+    best = Math.max(best, i - start + 1);
+  }
+  return best;
+}"#
 
 priv fn run_solution(challenge: u64, lang: algo_viz.algos.Lang, reference: str) -> algo_viz.State
     needs { std.sys.Process, std.sys.Fs } {
@@ -279,18 +497,66 @@ priv fn run_solution(challenge: u64, lang: algo_viz.algos.Lang, reference: str) 
 
 test "reference solutions pass every challenge harness" {
     provide { std.sys.SystemProcess, std.sys.SystemFs } {
-        let r1 = run_solution(0u64, .Blood, REF_BUBBLE_BLOOD)
+        let r1 = run_solution(0u64, .Blood, REF_TWO_SUM_BLOOD)
         assert r1.outcome is .Passed && r1.output.contains("ok 1")
-        let r2 = run_solution(0u64, .Python, REF_BUBBLE_PY)
+        let r2 = run_solution(0u64, .Python, REF_TWO_SUM_PY)
         assert r2.outcome is .Passed && r2.output.contains("ok 1")
-        let r3 = run_solution(0u64, .JavaScript, REF_BUBBLE_JS)
+        let r3 = run_solution(0u64, .JavaScript, REF_TWO_SUM_JS)
         assert r3.outcome is .Passed && r3.output.contains("ok 1")
-        let r4 = run_solution(1u64, .Blood, REF_BINARY_BLOOD)
+        let r4 = run_solution(1u64, .Blood, REF_PARENS_BLOOD)
         assert r4.outcome is .Passed && r4.output.contains("ok 1")
-        let r5 = run_solution(1u64, .Python, REF_BINARY_PY)
+        let r5 = run_solution(1u64, .Python, REF_PARENS_PY)
         assert r5.outcome is .Passed && r5.output.contains("ok 1")
-        let r6 = run_solution(1u64, .JavaScript, REF_BINARY_JS)
+        let r6 = run_solution(1u64, .JavaScript, REF_PARENS_JS)
         assert r6.outcome is .Passed && r6.output.contains("ok 1")
+        let r7 = run_solution(2u64, .Blood, REF_STOCK_BLOOD)
+        assert r7.outcome is .Passed && r7.output.contains("ok 1")
+        let r8 = run_solution(2u64, .Python, REF_STOCK_PY)
+        assert r8.outcome is .Passed && r8.output.contains("ok 1")
+        let r9 = run_solution(2u64, .JavaScript, REF_STOCK_JS)
+        assert r9.outcome is .Passed && r9.output.contains("ok 1")
+        let r10 = run_solution(3u64, .Blood, REF_PALINDROME_BLOOD)
+        assert r10.outcome is .Passed && r10.output.contains("ok 1")
+        let r11 = run_solution(3u64, .Python, REF_PALINDROME_PY)
+        assert r11.outcome is .Passed && r11.output.contains("ok 1")
+        let r12 = run_solution(3u64, .JavaScript, REF_PALINDROME_JS)
+        assert r12.outcome is .Passed && r12.output.contains("ok 1")
+        let r13 = run_solution(4u64, .Blood, REF_SUBARRAY_BLOOD)
+        assert r13.outcome is .Passed && r13.output.contains("ok 1")
+        let r14 = run_solution(4u64, .Python, REF_SUBARRAY_PY)
+        assert r14.outcome is .Passed && r14.output.contains("ok 1")
+        let r15 = run_solution(4u64, .JavaScript, REF_SUBARRAY_JS)
+        assert r15.outcome is .Passed && r15.output.contains("ok 1")
+        let r16 = run_solution(5u64, .Blood, REF_DUPLICATE_BLOOD)
+        assert r16.outcome is .Passed && r16.output.contains("ok 1")
+        let r17 = run_solution(5u64, .Python, REF_DUPLICATE_PY)
+        assert r17.outcome is .Passed && r17.output.contains("ok 1")
+        let r18 = run_solution(5u64, .JavaScript, REF_DUPLICATE_JS)
+        assert r18.outcome is .Passed && r18.output.contains("ok 1")
+        let r19 = run_solution(6u64, .Blood, REF_ANAGRAM_BLOOD)
+        assert r19.outcome is .Passed && r19.output.contains("ok 1")
+        let r20 = run_solution(6u64, .Python, REF_ANAGRAM_PY)
+        assert r20.outcome is .Passed && r20.output.contains("ok 1")
+        let r21 = run_solution(6u64, .JavaScript, REF_ANAGRAM_JS)
+        assert r21.outcome is .Passed && r21.output.contains("ok 1")
+        let r22 = run_solution(7u64, .Blood, REF_ZEROES_BLOOD)
+        assert r22.outcome is .Passed && r22.output.contains("ok 1")
+        let r23 = run_solution(7u64, .Python, REF_ZEROES_PY)
+        assert r23.outcome is .Passed && r23.output.contains("ok 1")
+        let r24 = run_solution(7u64, .JavaScript, REF_ZEROES_JS)
+        assert r24.outcome is .Passed && r24.output.contains("ok 1")
+        let r25 = run_solution(8u64, .Blood, REF_BINARY_BLOOD)
+        assert r25.outcome is .Passed && r25.output.contains("ok 1")
+        let r26 = run_solution(8u64, .Python, REF_BINARY_PY)
+        assert r26.outcome is .Passed && r26.output.contains("ok 1")
+        let r27 = run_solution(8u64, .JavaScript, REF_BINARY_JS)
+        assert r27.outcome is .Passed && r27.output.contains("ok 1")
+        let r28 = run_solution(9u64, .Blood, REF_SUBSTRING_BLOOD)
+        assert r28.outcome is .Passed && r28.output.contains("ok 1")
+        let r29 = run_solution(9u64, .Python, REF_SUBSTRING_PY)
+        assert r29.outcome is .Passed && r29.output.contains("ok 1")
+        let r30 = run_solution(9u64, .JavaScript, REF_SUBSTRING_JS)
+        assert r30.outcome is .Passed && r30.output.contains("ok 1")
         let s = algo_viz.State {}
         algo_viz.apply(mut s, algo_viz.Msg.Challenge(0u64))
         run_current(mut s)

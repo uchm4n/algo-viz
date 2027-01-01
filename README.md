@@ -16,7 +16,7 @@ The drawer menu opens on launch, pushes the page aside, switches algorithms, and
 
 ## Challenges
 
-Challenges live in the drawer beside the algorithm library; both drawer sections have foldable headings. Pick **Bubble Sort** or **Binary Search**, edit the starter code in Blood, Python, or JavaScript, and press **Command+Enter (⌘↵)** to execute the tests and see the results in the output panel; drag the divider between editor and output to resize them. Code runs with the installed `blood`, `python3`, and `node` runtimes (they must be on `PATH`) with a 3-second timeout; there is no execution sandbox. Editors stay in memory per challenge and language while the app runs and reset on relaunch.
+The Challenges drawer section starts folded; expand it to pick from ten LeetCode-style problems: Two Sum, Valid Parentheses, Best Time to Buy and Sell Stock, Valid Palindrome, Maximum Subarray, Contains Duplicate, Valid Anagram, Move Zeroes, Binary Search, and Longest Substring Without Repeating Characters. Each page shows its instructions, examples, and constraints in a scrollable Problem card above the editor. Edit the starter code in Blood, Python, or JavaScript and press **Command+Enter (⌘↵)** to execute the tests and see the results in the output panel; drag the divider between editor and output to resize them. Code runs with the installed `blood`, `python3`, and `node` runtimes (they must be on `PATH`) with a 3-second timeout; there is no execution sandbox. Editors stay in memory per challenge and language while the app runs and reset on relaunch.
 
 ## Demo
 

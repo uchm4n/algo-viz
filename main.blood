@@ -41,8 +41,8 @@ pub struct State {
     output: str = ""
     host: u64 = 0
     learn_open: bool = true
-    challenges_open: bool = true
-    split_ratio: f32 = 0.5
+    challenges_open: bool = false
+    split_ratio: f32 = 0.56
     divider_hover: bool = false
     divider_dragging: bool = false
     cursor_kind: u32 = 0u32
@@ -379,16 +379,17 @@ test "select restarts a paused run" {
 
 test "foldable sections and divider state" {
     let s = State {}
-    assert s.learn_open && s.challenges_open
-    assert s.split_ratio == 0.5
+    assert s.learn_open && !s.challenges_open
+    assert s.split_ratio == 0.56
     assert !s.divider_hover && !s.divider_dragging
     apply(mut s, Msg.ToggleLearn)
-    assert !s.learn_open && s.challenges_open
-    apply(mut s, Msg.ToggleChallenges)
     assert !s.learn_open && !s.challenges_open
-    apply(mut s, Msg.ToggleLearn)
     apply(mut s, Msg.ToggleChallenges)
+    assert !s.learn_open && s.challenges_open
+    apply(mut s, Msg.ToggleLearn)
     assert s.learn_open && s.challenges_open
+    apply(mut s, Msg.ToggleChallenges)
+    assert s.learn_open && !s.challenges_open
     apply(mut s, Msg.DividerHover(true))
     assert s.divider_hover && !s.divider_dragging
     apply(mut s, Msg.DividerDown)
